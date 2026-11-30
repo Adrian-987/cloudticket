@@ -15,11 +15,13 @@ import com.cloudticket.pojo.vo.AdminLoginVO;
 import com.cloudticket.service.AdminService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements AdminService {
 
@@ -28,27 +30,33 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
 
     @Override
     public AdminLoginVO adminLogin(AdminLoginDTO adminLoginDTO) {
-        Admin one = lambdaQuery().eq(Admin::getUsername, adminLoginDTO.getUsername()).one();
-        if(one==null){
-            throw new BaseException("账号或密码错误");
+        try {
+            Admin one = lambdaQuery().eq(Admin::getUsername, adminLoginDTO.getUsername()).one();
+            if(one==null){
+                throw new BaseException("账号或密码错误");
+            }
+            boolean ok= PasswordUtil.matches(adminLoginDTO.getPassword(),one.getPasswordHash());
+            if(!ok){
+                throw new BaseException("账号或密码错误");
+            }
+            if (EnableStatus.of(one.getStatus()) == EnableStatus.DISABLED) {
+                throw new BaseException("账号已被禁用");
+            }
+            Map<String,Object> claims=new HashMap<>();
+            claims.put("adminId",one.getId());
+            String token= JwtUtil.createToken(claims,
+                    jwtProperties.getAdmin().getSecret(),
+                    jwtProperties.getAdmin().getTtlHours());
+            log.info("平台登录成功 adminId={} username={}", one.getId(), adminLoginDTO.getUsername());
+            return AdminLoginVO.builder()
+                    .token(token)
+                    .realName(one.getRealName())
+                    .adminId(one.getId())
+                    .build();
+        } catch (BaseException e) {
+            log.warn("平台登录失败 username={} 原因={}", adminLoginDTO.getUsername(), e.getMessage());
+            throw e;
         }
-        boolean ok= PasswordUtil.matches(adminLoginDTO.getPassword(),one.getPasswordHash());
-        if(!ok){
-            throw new BaseException("账号或密码错误");
-        }
-        if (EnableStatus.of(one.getStatus()) == EnableStatus.DISABLED) {
-            throw new BaseException("账号已被禁用");
-        }
-        Map<String,Object> claims=new HashMap<>();
-        claims.put("adminId",one.getId());
-        String token= JwtUtil.createToken(claims,
-                jwtProperties.getAdmin().getSecret(),
-                jwtProperties.getAdmin().getTtlHours());
-        return AdminLoginVO.builder()
-                .token(token)
-                .realName(one.getRealName())
-                .adminId(one.getId())
-                .build();
     }
 
     @Override

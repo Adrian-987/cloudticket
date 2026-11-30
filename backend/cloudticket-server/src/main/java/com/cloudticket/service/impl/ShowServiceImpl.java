@@ -150,6 +150,8 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
         }
 
         // ② 主动失效详情缓存（Redis + 本地）
+        log.info("演出审核 showId={} adminId={} approved={} remark={}",
+                id, BaseContext.getCurrentId(), showAuditDTO.getApproved(), showAuditDTO.getRemark());
         evictDetailCache(id);
     }
 
@@ -159,6 +161,8 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
         validDate(showCreateDTO);                                                  // 有效性校验
         ShowInfo show = createShow(showCreateDTO, getTotalStock(showCreateDTO));   // 写 show_info
         insertShowStructure(show.getId(), showCreateDTO);                          // 写票档 + 场次 + 库存
+        log.info("演出创建 showId={} merchantId={} title={} totalStock={}",
+                show.getId(), show.getMerchantId(), show.getTitle(), show.getTotalStock());
         return new IdVO(show.getId());
     }
 
@@ -199,6 +203,7 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
 
         // 重建子表（票档 + 场次 + 库存）
         insertShowStructure(id, showCreateDTO);
+        log.info("演出编辑 showId={} merchantId={} title={}", id, BaseContext.getCurrentId(), show.getTitle());
         //删除redis和本地缓存,最后
         evictDetailCache(show.getId());
     }
@@ -250,6 +255,7 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
         if (!success) {
             throw new BaseException("该演出不存在或当前状态不可提交（仅草稿/驳回可提交）");
         }
+        log.info("演出提交审核 showId={} merchantId={}", id, BaseContext.getCurrentId());
     }
 
     @Override
@@ -265,6 +271,7 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
             throw new BaseException("该演出不存在或当前状态不可下架");
         }
 
+        log.info("演出下架 showId={} merchantId={}", id, BaseContext.getCurrentId());
         evictDetailCache(id);
     }
 

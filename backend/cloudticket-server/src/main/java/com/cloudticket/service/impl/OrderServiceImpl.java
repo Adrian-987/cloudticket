@@ -15,6 +15,7 @@ import com.cloudticket.pojo.entity.*;
 import com.cloudticket.pojo.enums.*;
 import com.cloudticket.pojo.vo.*;
 import com.cloudticket.service.OrderService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implements OrderService {
 
@@ -171,6 +173,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 throw new BaseException("票档「" + categoryMap.get(entry.getKey()).getName() + "」库存不足");
             }
         }
+        log.info("库存扣减 showId={} sessionId={} detail={}", showInfo.getId(), sessionId, currentMap);
 
         // ===== ⑨ 订单主表 =====
         Orders order = Orders.builder()
@@ -204,6 +207,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             }
         }
 
+        log.info("订单创建 orderNo={} userId={} showId={} sessionId={} amount={}",
+                order.getOrderNo(), currentId, showInfo.getId(), sessionId, payAmount);
         return UserCreateOrderVO.builder()
                 .orderId(order.getId())
                 .orderNo(order.getOrderNo())
@@ -265,6 +270,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             user.setVipLevel(1);
             user.setVipExpireTime(base.plusMonths(plan.getMonths()));
             userMapper.updateById(user);
+            log.info("会员支付成功 orderNo={} userId={} plan={} amount={}",
+                    orderNo, order.getUserId(), order.getVipPlanCode(), order.getPayAmount());
             return;
         }
         //4.创建票次
@@ -287,6 +294,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         //4.直接出票
         lambdaUpdate().set(Orders::getStatus, OrderStatus.ISSUED.getCode())
                 .eq(Orders::getId, order.getId()).eq(Orders::getStatus, OrderStatus.PAID.getCode()).update();
+        log.info("订单支付成功 orderNo={} payAmount={} tickets={}",
+                orderNo, order.getPayAmount(), items.size());
     }
 
     @Override
@@ -335,6 +344,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 throw new BaseException("库存回补失败");
             }
         }
+        log.info("订单取消 orderNo={} userId={} 库存已回补",
+                orders.getOrderNo(), orders.getUserId());
     }
 
     @Override
@@ -393,6 +404,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         UserCreateVipVO userCreateVipVO=new UserCreateVipVO();
         BeanUtils.copyProperties(orders,userCreateVipVO);
         userCreateVipVO.setOrderId(orders.getId());
+        log.info("会员下单 orderNo={} userId={} plan={} amount={}",
+                orders.getOrderNo(), orders.getUserId(), orders.getVipPlanCode(), orders.getPayAmount());
         return userCreateVipVO;
     }
 

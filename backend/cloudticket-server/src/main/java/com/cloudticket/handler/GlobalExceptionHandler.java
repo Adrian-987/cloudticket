@@ -1,5 +1,6 @@
 package com.cloudticket.handler;
 
+import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.Result;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +25,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BaseException.class)
     public Result<Void> baseExceptionHandler(BaseException ex) {
-        log.warn("业务异常: {}", ex.getMessage());
+        // 业务异常由各业务节点自己记 WARN（带业务 ID）；这里降为 DEBUG，避免重复
+        log.debug("业务异常: {}", ex.getMessage());
         return Result.error(ex.getMessage());
     }
 
@@ -48,8 +50,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Result<Void> unexpectedExceptionHandler(Exception ex) {
-        log.error("未预期异常", ex);
+        // 系统异常：ERROR + 堆栈 + 操作人（ThreadLocal 仍在当前请求线程，可读）
+        log.error("未预期异常 userId={}", currentUserId(), ex);
         return Result.error("系统繁忙，请稍后重试");
+    }
+
+    /** 当前登录用户 ID（未登录返回 "-"） */
+    private String currentUserId() {
+        try {
+            Long id = BaseContext.getCurrentId();
+            return id == null ? "-" : String.valueOf(id);
+        } catch (Exception e) {
+            return "-";
+        }
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

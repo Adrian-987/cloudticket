@@ -30,6 +30,7 @@ import com.cloudticket.service.UserService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -37,6 +38,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService{
 
@@ -78,6 +80,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
                 claims,
                 jwtProperties.getUser().getSecret(),
                 jwtProperties.getUser().getTtlHours());
+        log.info("用户注册 userId={} phone={}", user.getId(), DesensitizedUtil.mobilePhone(phone));
         return UserRegisterVO.builder()
                 .token(token)
                 .nickname(userRegisterDTO.getNickname())
@@ -87,28 +90,35 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public UserLoginVO userLogin(UserLoginDTO userLoginDTO) {
-        User one = lambdaQuery().eq(User::getPhone, userLoginDTO.getPhone()).one();
-        if(one==null){
-            throw new BaseException("账号或密码错误");
+        try {
+            User one = lambdaQuery().eq(User::getPhone, userLoginDTO.getPhone()).one();
+            if(one==null){
+                throw new BaseException("账号或密码错误");
+            }
+            boolean ok=PasswordUtil.matches(userLoginDTO.getPassword(),one.getPasswordHash());
+            if(!ok){
+                throw new BaseException("账号或密码错误");
+            }
+            if(EnableStatus.of(one.getStatus())==EnableStatus.DISABLED){
+                throw new BaseException("该账号已被禁用");
+            }
+            Map<String,Object> claims=new HashMap<>();
+            claims.put("userId",one.getId());
+            String token=JwtUtil.createToken(claims,
+                    jwtProperties.getUser().getSecret(),
+                    jwtProperties.getUser().getTtlHours());
+            log.info("用户登录成功 userId={} phone={}", one.getId(), DesensitizedUtil.mobilePhone(userLoginDTO.getPhone()));
+            return UserLoginVO.builder()
+                    .nickname(one.getNickname())
+                    .userId(one.getId())
+                    .token(token)
+                    .vipLevel(one.getVipLevel())
+                    .build();
+        } catch (BaseException e) {
+            log.warn("用户登录失败 phone={} 原因={}",
+                    DesensitizedUtil.mobilePhone(userLoginDTO.getPhone()), e.getMessage());
+            throw e;
         }
-        boolean ok=PasswordUtil.matches(userLoginDTO.getPassword(),one.getPasswordHash());
-        if(!ok){
-            throw new BaseException("账号或密码错误");
-        }
-        if(EnableStatus.of(one.getStatus())==EnableStatus.DISABLED){
-            throw new BaseException("该账号已被禁用");
-        }
-        Map<String,Object> claims=new HashMap<>();
-        claims.put("userId",one.getId());
-        String token=JwtUtil.createToken(claims,
-                jwtProperties.getUser().getSecret(),
-                jwtProperties.getUser().getTtlHours());
-        return UserLoginVO.builder()
-                .nickname(one.getNickname())
-                .userId(one.getId())
-                .token(token)
-                .vipLevel(one.getVipLevel())
-                .build();
     }
 
     @Override

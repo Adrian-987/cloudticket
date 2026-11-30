@@ -24,12 +24,15 @@ import com.cloudticket.pojo.vo.MerchantLoginVO;
 import com.cloudticket.service.MerchantService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import cn.hutool.core.util.DesensitizedUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> implements MerchantService {
 
@@ -38,39 +41,47 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
 
     @Override
     public MerchantLoginVO merchantLogin(MerchantLoginDTO merchantLoginDTO) {
-        Merchant one = lambdaQuery().eq(Merchant::getContactPhone, merchantLoginDTO.getPhone()).one();
-        if(one==null){
-            throw new BaseException("账号或密码错误");
-        }
-        boolean ok= PasswordUtil.matches(merchantLoginDTO.getPassword(),one.getPasswordHash());
-        if(!ok){
-            throw new BaseException("账号或密码错误");
-        }
-        MerchantStatus status = MerchantStatus.of(one.getStatus());
-        if (status != MerchantStatus.NORMAL) {
-            if (status == MerchantStatus.PENDING_REVIEW) {
-                throw new BaseException("入驻审核中，请等待平台确认");
+        try {
+            Merchant one = lambdaQuery().eq(Merchant::getContactPhone, merchantLoginDTO.getPhone()).one();
+            if(one==null){
+                throw new BaseException("账号或密码错误");
             }
-            if (status == MerchantStatus.DISABLED) {
-                throw new BaseException("账号已被禁用");
+            boolean ok= PasswordUtil.matches(merchantLoginDTO.getPassword(),one.getPasswordHash());
+            if(!ok){
+                throw new BaseException("账号或密码错误");
             }
-            if (status == MerchantStatus.REJECTED) {
-                throw new BaseException("入驻申请已被驳回：" + one.getAuditRemark());  // 驳回原因回显
+            MerchantStatus status = MerchantStatus.of(one.getStatus());
+            if (status != MerchantStatus.NORMAL) {
+                if (status == MerchantStatus.PENDING_REVIEW) {
+                    throw new BaseException("入驻审核中，请等待平台确认");
+                }
+                if (status == MerchantStatus.DISABLED) {
+                    throw new BaseException("账号已被禁用");
+                }
+                if (status == MerchantStatus.REJECTED) {
+                    throw new BaseException("入驻申请已被驳回：" + one.getAuditRemark());  // 驳回原因回显
+                }
+                throw new BaseException("账号状态异常，无法登录");
             }
-            throw new BaseException("账号状态异常，无法登录");
-        }
 
-        Map<String,Object> claims=new HashMap<>();
-        claims.put("merchantId",one.getId());
-        String token= JwtUtil.createToken(claims,
-                jwtProperties.getMerchant().getSecret(),
-                jwtProperties.getMerchant().getTtlHours());
-        return MerchantLoginVO.builder()
-                .token(token)
-                .merchantId(one.getId())
-                .name(one.getName())
-                .status(one.getStatus())
-                .build();
+            Map<String,Object> claims=new HashMap<>();
+            claims.put("merchantId",one.getId());
+            String token= JwtUtil.createToken(claims,
+                    jwtProperties.getMerchant().getSecret(),
+                    jwtProperties.getMerchant().getTtlHours());
+            log.info("主办方登录成功 merchantId={} phone={}",
+                    one.getId(), DesensitizedUtil.mobilePhone(merchantLoginDTO.getPhone()));
+            return MerchantLoginVO.builder()
+                    .token(token)
+                    .merchantId(one.getId())
+                    .name(one.getName())
+                    .status(one.getStatus())
+                    .build();
+        } catch (BaseException e) {
+            log.warn("主办方登录失败 phone={} 原因={}",
+                    DesensitizedUtil.mobilePhone(merchantLoginDTO.getPhone()), e.getMessage());
+            throw e;
+        }
     }
 
     @Override
