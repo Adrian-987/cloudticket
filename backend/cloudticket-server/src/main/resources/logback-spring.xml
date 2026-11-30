@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <!-- 日志文件位置（相对启动工作目录） -->
+    <property name="LOG_FILE" value="logs/cloudticket.log"/>
+    <property name="PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-no-trace}] [%thread] %logger{50} - %msg%n"/>
+
+    <!-- ===== 控制台 ===== -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- ===== 文件（按大小+时间滚动，留 7 天，总上限 500MB）===== -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_FILE}</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>logs/cloudticket.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>50MB</maxFileSize>
+            <maxHistory>7</maxHistory>
+            <totalSizeCap>500MB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- ===== 异步包装：日志先进内存队列，后台线程刷盘（业务线程不等待磁盘）=====
+         queueSize 1024，discardingThreshold 0 = 不丢 INFO/WARN/ERROR
+         neverBlock false = 队列满时阻塞（宁可慢一点也不丢，日志可靠性优先）
+    -->
+    <appender name="ASYNC_FILE" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>false</neverBlock>
+        <appender-ref ref="FILE"/>
+    </appender>
+
+    <!-- 控制台也用异步（避免 IDE 控制台渲染拖慢请求） -->
+    <appender name="ASYNC_CONSOLE" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <appender-ref ref="CONSOLE"/>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="ASYNC_CONSOLE"/>
+        <appender-ref ref="ASYNC_FILE"/>
+    </root>
+
+    <!-- 项目日志级别 -->
+    <logger name="com.cloudticket" level="INFO"/>
+
+    <!-- 排查 SQL 时临时打开（改完记得关，SQL 日志量很大）：
+    <logger name="com.cloudticket.mapper" level="DEBUG"/>
+    -->
+</configuration>
