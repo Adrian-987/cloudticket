@@ -25,8 +25,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BaseException.class)
     public Result<Void> baseExceptionHandler(BaseException ex) {
-        // 业务异常由各业务节点自己记 WARN（带业务 ID）；这里降为 DEBUG，避免重复
-        log.debug("业务异常: {}", ex.getMessage());
+        // 兜底记录（Service 关键节点也会记带业务 ID 的 WARN）
+        log.warn("业务异常: {}", ex.getMessage());
         return Result.error(ex.getMessage());
     }
 

@@ -80,9 +80,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             throw new BaseException("该演出不存在");
         }
         if (showInfo.getStatus() != ShowStatus.ON_SALE.getCode()) {
+            log.warn("下单失败：演出未销售中 showId={} status={}", showInfo.getId(), showInfo.getStatus());
             throw new BaseException("该演出未处于销售中");
         }
         if (session.getStatus() != SessionStatus.ON_SALE.getCode()) {
+            log.warn("下单失败：场次未销售中 sessionId={} status={}", sessionId, session.getStatus());
             throw new BaseException("该场次未处于销售中");
         }
         LocalDateTime now = LocalDateTime.now();
@@ -119,9 +121,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         // ===== ④ 证件号判重（两条通讯录同身份证）+ 历史订单判重 =====
         List<String> idCards = attendees.stream().map(Attendee::getIdCardNo).toList();
         if (new HashSet<>(idCards).size() != idCards.size()) {
+            log.warn("同一订单证件重复 userId={} sessionId={} idCards={}", currentId, sessionId, idCards);
             throw new BaseException("同一身份证件不能重复购买");
         }
         if (orderItemMapper.selectCounts(sessionId, idCards) > 0) {
+            log.warn("观演人已购买过该场次 userId={} sessionId={} idCards={}", currentId, sessionId, idCards);
             throw new BaseException("该观演人已购买过该场次");
         }
 
@@ -154,6 +158,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             TicketCategory category = categoryMap.get(entry.getKey());
             int history = historyMap.getOrDefault(entry.getKey(), 0);
             if (history + entry.getValue() > category.getLimitPerUser()) {
+                log.warn("超出限购 userId={} sessionId={} categoryId={} 已购={} 本次={} 限购={}",
+                        currentId, sessionId, entry.getKey(), history, entry.getValue(), category.getLimitPerUser());
                 throw new BaseException("票档「" + category.getName() + "」超出限购数量");
             }
         }
@@ -170,6 +176,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         for (Map.Entry<Long, Integer> entry : currentMap.entrySet()) {
             int rows = stockMapper.saveCount(sessionId, entry.getKey(), entry.getValue());
             if (rows == 0) {
+                log.warn("库存不足 showId={} sessionId={} categoryId={} qty={}",
+                        showInfo.getId(), sessionId, entry.getKey(), entry.getValue());
                 throw new BaseException("票档「" + categoryMap.get(entry.getKey()).getName() + "」库存不足");
             }
         }
@@ -229,10 +237,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         }
         Integer status = order.getStatus();
         if(status==OrderStatus.CANCELLED.getCode()){
+            log.warn("支付失败：订单已取消 orderNo={} userId={}", orderNo, currentId);
             throw new BaseException("该订单已取消");
         }
         if(status!=OrderStatus.WAIT_PAY.getCode()){
             // 已支付 / 已出票 / 已核销 / 已完成 / 退款中 / 已退款 → 统一视为"已支付过"
+            log.warn("支付失败：订单状态非待支付 orderNo={} status={}", orderNo, status);
             throw new BaseException("该订单已支付");
         }
         //2.修改订单状态为已支付
@@ -242,6 +252,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 .eq(Orders::getStatus,OrderStatus.WAIT_PAY.getCode())
                 .update();
         if(!success){
+            log.warn("支付失败：订单状态已变更（并发/已取消） orderNo={}", orderNo);
             throw new BaseException("订单状态已变更,请刷新");
         }
         //3,创建流水
@@ -333,6 +344,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 .eq(Orders::getUserId,BaseContext.getCurrentId())
                 .update();
         if (!success){
+            log.warn("取消失败 orderId={} userId={}（状态已刷新或不存在）", id, BaseContext.getCurrentId());
             throw new BaseException("该订单状态已刷新或该订单不存在");
         }
         Orders orders = getById(id);
@@ -341,6 +353,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         for (CategoryCountVO categoryCountVO:list){
             int row=stockMapper.cancelCount(sessionId,categoryCountVO.getCategoryId(),categoryCountVO.getCnt());
             if (row == 0) {
+                log.warn("库存回补失败 orderNo={} sessionId={} categoryId={} cnt={}",
+                        orders.getOrderNo(), sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt());
                 throw new BaseException("库存回补失败");
             }
         }

@@ -142,6 +142,7 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
                 .eq(ShowInfo::getId, id)
                 .update();
         if (!success) {
+            log.warn("审核失败 showId={} adminId={}（不存在或已审核）", id, BaseContext.getCurrentId());
             throw new BaseException("该演出不存在或已审核");
         }
         // ① 审核通过 → 新演出必须进布隆（启动预热只加了"启动时已有的 id"）
@@ -180,6 +181,7 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
         }
         Integer status = show.getStatus();
         if (status != ShowStatus.DRAFT.getCode() && status != ShowStatus.REJECTED.getCode()) {
+            log.warn("编辑失败：状态不可修改 showId={} status={} merchantId={}", id, status, BaseContext.getCurrentId());
             throw new BaseException("当前状态不可修改");
         }
         validDate(showCreateDTO);
@@ -253,6 +255,8 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
                         ShowStatus.REJECTED.getCode())
                 .update();
         if (!success) {
+            log.warn("提交审核失败 showId={} merchantId={}（状态不满足：仅草稿/驳回可提交）",
+                    id, BaseContext.getCurrentId());
             throw new BaseException("该演出不存在或当前状态不可提交（仅草稿/驳回可提交）");
         }
         log.info("演出提交审核 showId={} merchantId={}", id, BaseContext.getCurrentId());
@@ -268,6 +272,7 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
                 .eq(ShowInfo::getId,id)
                 .update();
         if(!success){
+            log.warn("下架失败 showId={} merchantId={}（状态不可下架）", id, BaseContext.getCurrentId());
             throw new BaseException("该演出不存在或当前状态不可下架");
         }
 
