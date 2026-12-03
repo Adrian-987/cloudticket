@@ -47,3 +47,8 @@ cloudticket:
     admin:
       secret: ${cloudticket.jwt.admin.secret}
       ttl-hours: 24         # 平台 1 天
+rocketmq:
+  name-server: 127.0.0.1:9876        # 不敏感，直接写（不用占位符）
+  producer:
+    group: cloudticket-producer       # 生产者组（全局唯一）
+    send-message-timeout: 3000        # 发送超时 3s

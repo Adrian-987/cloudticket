@@ -25,12 +25,19 @@
         <hutool.version>5.8.38</hutool.version>
         <jjwt.version>0.12.6</jjwt.version>
         <redission.version>3.50.0</redission.version>
+        <rocketmq.version>2.3.1</rocketmq.version>
     </properties>
 
     <!-- 第三方依赖版本统一在父 pom 管理，子模块引用时不写版本号 -->
     <dependencyManagement>
+
         <dependencies>
 
+            <dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-spring-boot-starter</artifactId>
+                <version>${rocketmq.version}</version>    <!-- 适配 Spring Boot 3.x（jakarta） -->
+            </dependency>
             <dependency>
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-jsqlparser</artifactId>

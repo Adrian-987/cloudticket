@@ -31,4 +31,7 @@ public final class CacheKey {
     public static final String IDCARD=PREFIX+"idcard:";
 
     public static final String LIMIT=PREFIX+"limit:";
+
+    /** P3 扣减流水（对账依据）：前缀 + orderNo */
+    public static final String ORDER_STOCK=PREFIX+"order:stock:";
 }
