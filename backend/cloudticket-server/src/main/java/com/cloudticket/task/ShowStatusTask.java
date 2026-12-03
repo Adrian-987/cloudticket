@@ -5,8 +5,12 @@ import com.cloudticket.mapper.ShowInfoMapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Component
 @Slf4j
@@ -18,9 +22,20 @@ public class ShowStatusTask {
     @Autowired
     SessionMapper sessionMapper;
 
+    @Autowired
+    SessionStockLoader sessionStockLoader;
+
     @Scheduled(cron = "0 * * * * ?")
     public void flowStatus(){
         try {
+            List<Long> sids = sessionMapper.selectIdsNeedStock();   // DB 1 次（拿 id 列表）
+            for (Long sid : sids) {
+                sessionStockLoader.loadSessionStock(sid);
+            }
+            List<Long> ids=sessionMapper.selectIdsToClean();
+            for (Long sid : ids) {
+                sessionStockLoader.clearSessionStock(sid);
+            }
             int s1 = sessionMapper.startSale();    // 场次 0→1
             int s2 = sessionMapper.endSession();   // 场次 1→2
             int i1 = showMapper.startSale();       // 演出 3→4

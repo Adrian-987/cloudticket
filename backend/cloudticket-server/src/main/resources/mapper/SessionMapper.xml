@@ -15,4 +15,14 @@
         UPDATE show_session SET status = 2
         WHERE status = 1 AND session_time &lt; NOW()
     </update>
+    <select id="selectIdsNeedStock" resultType="java.lang.Long">
+        select id from show_session where status in (0,1)
+        and sale_start_time &lt;= now()
+        AND sale_end_time &gt;= now()
+    </select>
+    <select id="selectIdsToClean" resultType="java.lang.Long">
+        SELECT id FROM show_session
+        WHERE status IN (2, 6)                              -- 已结束 / 已下架
+        OR (status = 1 AND sale_end_time &lt;= now())
+    </select>
 </mapper>

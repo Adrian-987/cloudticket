@@ -22,4 +22,13 @@ public final class CacheKey {
 
     /** 热门演出 ZSet：前缀 + 日期（yyyyMMdd） */
     public static final String SHOW_HOT = PREFIX + "hot:shows:";
+
+    public static final String STOCK_REAL=PREFIX+"stock:real:";
+
+
+    public static final String STOCK_MEMBER=PREFIX+"stock:member:";
+
+    public static final String IDCARD=PREFIX+"idcard:";
+
+    public static final String LIMIT=PREFIX+"limit:";
 }
