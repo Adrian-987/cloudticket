@@ -184,6 +184,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         log.info("库存扣减 showId={} sessionId={} detail={}", showInfo.getId(), sessionId, currentMap);
 
         // ===== ⑨ 订单主表 =====
+        int totalTickets = items.stream().mapToInt(i -> i.getAttendeeIds().size()).sum();
         Orders order = Orders.builder()
                 .orderNo(generateOrderNo())
                 .userId(currentId)
@@ -191,7 +192,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 .showId(showInfo.getId())
                 .sessionId(sessionId)
                 .orderType(1)      // 1 演出票
-                .poolType(1)       // P1 只走公开池
+                .memberQty(0)      // P1 只走公开池（P3 会员由 Lua 跨池）
+                .realQty(totalTickets)
                 .amount(amount)
                 .discountAmount(BigDecimal.ZERO)
                 .payAmount(payAmount)
@@ -208,6 +210,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 orderItemMapper.insert(OrderItem.builder()
                         .orderId(order.getId())
                         .categoryId(item.getCategoryId())
+                        .pool(1)                    // P1 全公开池（P3 按 Lua 结果分池）
                         .unitPrice(category.getPrice())
                         .attendeeName(attendee.getName())
                         .idCardNo(attendee.getIdCardNo())
@@ -295,6 +298,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                     .userId(order.getUserId())
                     .sessionId(order.getSessionId())
                     .categoryId(item.getCategoryId())
+                    .pool(item.getPool())          // 票来源池从订单明细复制（退票按此回补）
                     .price(item.getUnitPrice())
                     .attendeeName(item.getAttendeeName())
                     .idCardNo(item.getIdCardNo())
@@ -351,10 +355,14 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         Long sessionId = orders.getSessionId();
         List<CategoryCountVO> list=orderItemMapper.selectCount1(id);
         for (CategoryCountVO categoryCountVO:list){
-            int row=stockMapper.cancelCount(sessionId,categoryCountVO.getCategoryId(),categoryCountVO.getCnt());
+            // 按票来源池回补：1公开池 → cancelCount；2会员池 → cancelMemberCount
+            int row = (categoryCountVO.getPool() != null && categoryCountVO.getPool() == 2)
+                    ? stockMapper.cancelMemberCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt())
+                    : stockMapper.cancelCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt());
             if (row == 0) {
-                log.warn("库存回补失败 orderNo={} sessionId={} categoryId={} cnt={}",
-                        orders.getOrderNo(), sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt());
+                log.warn("库存回补失败 orderNo={} sessionId={} categoryId={} pool={} cnt={}",
+                        orders.getOrderNo(), sessionId, categoryCountVO.getCategoryId(),
+                        categoryCountVO.getPool(), categoryCountVO.getCnt());
                 throw new BaseException("库存回补失败");
             }
         }
@@ -376,6 +384,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         List<MerchantTicketVO> merchantTickets=ticketMapper.selectMerchant(id,BaseContext.getCurrentId());
         merchantTickets.forEach(t->{
             t.setStatusDesc(TicketStatus.of(t.getStatus()).getDesc());
+            t.setPoolDesc(StockPool.of(t.getPool()) == null ? null : StockPool.of(t.getPool()).getDesc());
         });
         merchantOrderVO.setTickets(merchantTickets);
         return merchantOrderVO;
@@ -407,7 +416,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 .orderNo(generateOrderNo())
                 .userId(BaseContext.getCurrentId())
                 .orderType(OrderType.VIP.getCode())
-                .poolType(PoolType.PUBLIC.getCode())
+                .memberQty(0)
+                .realQty(0)          // VIP 虚拟订单：无库存池
                 .amount(status.getPrice())
                 .payAmount(status.getPrice())
                 .vipPlanCode(userVipCreateDTO.getPlanCode())
@@ -471,6 +481,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 .ticketNo(t.getTicketNo())
                 .status(t.getStatus())
                 .statusDesc(TicketStatus.of(t.getStatus()).getDesc())
+                .pool(t.getPool())
+                .poolDesc(StockPool.of(t.getPool()) == null ? null : StockPool.of(t.getPool()).getDesc())
                 .build()).toList());
 
         return vo;

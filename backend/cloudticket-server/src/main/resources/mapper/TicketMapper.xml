@@ -13,6 +13,7 @@
                ss.session_time AS sessionTime,
                tc.name         AS categoryName,
                t.price         AS price,
+               t.pool          AS pool,
                t.status        AS status,
                t.check_time    AS checkTime
         FROM ticket t
@@ -26,7 +27,7 @@
         ORDER BY t.id DESC
     </select>
     <select id="selectMerchant" resultType="com.cloudticket.pojo.vo.MerchantTicketVO">
-        SELECT t.ticket_no, t.attendee_name, t.status, tc.name AS categoryName, t.check_time
+        SELECT t.ticket_no, t.attendee_name, t.status, t.pool, tc.name AS categoryName, t.check_time
         FROM ticket t
         LEFT JOIN ticket_category tc ON tc.id = t.category_id
         WHERE t.order_id = #{id}

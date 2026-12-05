@@ -28,9 +28,9 @@
         GROUP BY oi.category_id
     </select>
     <select id="selectCount1" resultType="com.cloudticket.pojo.vo.CategoryCountVO">
-        SELECT category_id, COUNT(*) AS cnt
+        SELECT category_id, pool, COUNT(*) AS cnt
         FROM order_item
         WHERE order_id = #{orderId}
-        GROUP BY category_id
+        GROUP BY category_id, pool
     </select>
 </mapper>

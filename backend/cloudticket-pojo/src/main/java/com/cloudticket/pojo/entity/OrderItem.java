@@ -33,6 +33,9 @@ public class OrderItem implements Serializable {
 
     private Long categoryId;
 
+    /** 票来源池：1公开 2会员（回补按此路由） */
+    private Integer pool;
+
     private BigDecimal unitPrice;
 
     private String attendeeName;

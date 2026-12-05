@@ -39,6 +39,9 @@ public class Ticket implements Serializable {
 
     private Long categoryId;
 
+    /** 票来源池：1公开 2会员（退票按此回补） */
+    private Integer pool;
+
     /** 票价快照（出票时从 order_item.unit_price 复制，改价不影响历史票） */
     private BigDecimal price;
 

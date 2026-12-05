@@ -44,7 +44,11 @@ public class Orders implements Serializable {
     /** 会员档位快照（MONTH/YEAR，仅 orderType=2 会员订单有值） */
     private String vipPlanCode;
 
-    private Integer poolType;
+    /** 会员池扣减数（整单汇总；会员跨池时 >0） */
+    private Integer memberQty;
+
+    /** 公开池扣减数（整单汇总） */
+    private Integer realQty;
 
     private BigDecimal amount;
 

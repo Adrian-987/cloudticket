@@ -16,4 +16,16 @@
         WHERE session_id = #{sessionId} AND category_id = #{categoryId}
         AND sold_count >= #{cnt}
     </update>
+    <update id="saveMemberCount">
+        UPDATE session_category_stock
+        SET sold_member_count = sold_member_count + #{size}
+        WHERE session_id = #{sessionId} AND category_id = #{categoryId}
+        AND member_stock - sold_member_count >= #{size}
+    </update>
+    <update id="cancelMemberCount">
+        UPDATE session_category_stock
+        SET sold_member_count = sold_member_count - #{cnt}
+        WHERE session_id = #{sessionId} AND category_id = #{categoryId}
+        AND sold_member_count >= #{cnt}
+    </update>
 </mapper>

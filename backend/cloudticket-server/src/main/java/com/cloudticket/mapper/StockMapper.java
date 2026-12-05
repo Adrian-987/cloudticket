@@ -12,4 +12,14 @@ public interface StockMapper extends BaseMapper<SessionCategoryStock> {
     int cancelCount(@Param("sessionId") Long sessionId,
                     @Param("categoryId") Long categoryId,
                     @Param("cnt") Integer cnt);
+
+    /** 扣会员池（sold_member_count + n，条件 member_stock - sold_member_count >= n） */
+    int saveMemberCount(@Param("sessionId") Long sessionId,
+                        @Param("categoryId") Long categoryId,
+                        @Param("size") int size);
+
+    /** 回补会员池（sold_member_count - n） */
+    int cancelMemberCount(@Param("sessionId") Long sessionId,
+                          @Param("categoryId") Long categoryId,
+                          @Param("cnt") Integer cnt);
 }

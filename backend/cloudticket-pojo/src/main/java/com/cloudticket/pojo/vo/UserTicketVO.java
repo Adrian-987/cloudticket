@@ -18,4 +18,10 @@ public class UserTicketVO {
 
     /** 有效 / 已核销 / 已退款 / 已作废 */
     private String statusDesc;
+
+    /** 票来源池：1公开 2会员 */
+    private Integer pool;
+
+    /** 公开池 / 会员池 */
+    private String poolDesc;
 }

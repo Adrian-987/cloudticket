@@ -15,6 +15,7 @@ import com.cloudticket.pojo.dto.TicketCheckDTO;
 import com.cloudticket.pojo.dto.MerchantTicketPageQuery;
 import com.cloudticket.pojo.dto.UserTicketPageQuery;
 import com.cloudticket.pojo.entity.Ticket;
+import com.cloudticket.pojo.enums.StockPool;
 import com.cloudticket.pojo.enums.TicketStatus;
 import com.cloudticket.pojo.vo.*;
 import com.cloudticket.service.TicketService;
@@ -41,6 +42,7 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         baseMapper.selectUserTicketPage(page, BaseContext.getCurrentId(), userTicketPageQuery.getStatus());
         page.getRecords().forEach(vo -> {
             vo.setStatusDesc(TicketStatus.of(vo.getStatus()).getDesc());
+            vo.setPoolDesc(StockPool.of(vo.getPool()) == null ? null : StockPool.of(vo.getPool()).getDesc());
             // 票码现算（P1 静态签名；P4 换动态串，此处契约不变）
             vo.setTicketCode(TicketCodeUtil.sign(vo.getTicketNo(), ticketCodeProperties.getSecret()));
         });
