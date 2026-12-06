@@ -89,7 +89,7 @@ for i = 8, #ARGV do
     redis.call('SADD', KEYS[4], ARGV[i])
 end
 
--- 7. 扣减流水（对账依据，保留 7 天）
+-- 7. 扣减流水（对账依据，保留 7 天；idCards 供对账回补时释放证件）
 redis.call('HSET', KEYS[5],
         'sessionId', sessionId,
         'categoryId', categoryId,
@@ -98,6 +98,7 @@ redis.call('HSET', KEYS[5],
         'realQty', fromReal,
         'userId', userId,
         'status', 'DEDUCTED',
+        'idCards', table.concat(ARGV, ',', 8, #ARGV),
         'time', nowMillis)
 redis.call('PEXPIRE', KEYS[5], 604800000)
 

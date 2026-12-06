@@ -100,6 +100,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, SessionCategorySt
                 .realQty(toInt(map.get("realQty")))
                 .userId(toLong(map.get("userId")))
                 .status(map.get("status") == null ? null : map.get("status").toString())
+                .idCards(map.get("idCards") == null ? null : map.get("idCards").toString())
                 .build();
     }
 
@@ -129,7 +130,13 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, SessionCategorySt
         args.add(String.valueOf(dto.getUserId()));
         args.add(String.valueOf(flow.getMemberQty() == null ? 0 : flow.getMemberQty()));
         args.add(String.valueOf(flow.getRealQty() == null ? 0 : flow.getRealQty()));
-        args.addAll(dto.getIdCards());
+        // 证件：优先用入参（下单失败回补），为空则从流水兜底（对账回补）
+        List<String> cards = dto.getIdCards();
+        if (cards == null || cards.isEmpty()) {
+            cards = (flow.getIdCards() == null || flow.getIdCards().isBlank())
+                    ? List.of() : List.of(flow.getIdCards().split(","));
+        }
+        args.addAll(cards);
 
         Long result = stringRedisTemplate.execute(ROLLBACK_SCRIPT, keys, args.toArray());
         int code = (result == null ? -1 : result.intValue());

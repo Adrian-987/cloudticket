@@ -35,4 +35,7 @@ public class StockFlowDTO {
 
     /** DEDUCTED（已扣）/ ORDERED（已落库）/ RELEASED（已释放） */
     private String status;
+
+    /** 证件号（逗号分隔；对账回补时释放证件用） */
+    private String idCards;
 }
