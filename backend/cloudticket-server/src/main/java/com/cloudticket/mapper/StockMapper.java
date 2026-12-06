@@ -7,7 +7,8 @@ import org.apache.ibatis.annotations.Param;
 public interface StockMapper extends BaseMapper<SessionCategoryStock> {
     int saveCount(@Param("sessionId") Long sessionId,
                   @Param("categoryId") Long categoryId,
-                  @Param("size") int size);
+                  @Param("size1") int size1,
+                  @Param("size2") int size2);
 
     int cancelCount(@Param("sessionId") Long sessionId,
                     @Param("categoryId") Long categoryId,

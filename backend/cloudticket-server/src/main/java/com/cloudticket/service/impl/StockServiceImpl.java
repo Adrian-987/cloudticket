@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudticket.common.constant.CacheKey;
 import com.cloudticket.mapper.StockMapper;
 import com.cloudticket.pojo.dto.StockDeductDTO;
+import com.cloudticket.pojo.dto.StockFlowDTO;
 import com.cloudticket.pojo.entity.SessionCategoryStock;
+import com.cloudticket.pojo.enums.StockFlowStatus;
 import com.cloudticket.service.StockService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 双池库存扣减实现（Lua 原子脚本）
@@ -35,9 +38,19 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, SessionCategorySt
         DEDUCT_SCRIPT = script;
     }
 
+    private static final RedisScript<Long> ROLLBACK_SCRIPT;
+
+    static {
+        DefaultRedisScript<Long> script = new DefaultRedisScript<>();
+        script.setLocation(new ClassPathResource("lua/stock_rollback.lua"));
+        script.setResultType(Long.class);
+        ROLLBACK_SCRIPT = script;
+    }
+
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
 
+    //以票档为单位写入redis的库存和用户信息和流水
     @Override
     public int deduct(StockDeductDTO dto) {
         List<String> keys = List.of(
@@ -45,7 +58,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, SessionCategorySt
                 CacheKey.STOCK_MEMBER + dto.getSessionId(),
                 CacheKey.LIMIT + dto.getSessionId(),
                 CacheKey.IDCARD + dto.getSessionId(),
-                CacheKey.ORDER_STOCK + dto.getOrderNo());
+                CacheKey.ORDER_STOCK + dto.getOrderNo() + ":" + dto.getCategoryId());   // 每票档一条流水
 
         List<String> args = new ArrayList<>(7 + dto.getIdCards().size());
         args.add(String.valueOf(dto.getCategoryId()));
@@ -69,5 +82,68 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, SessionCategorySt
                     dto.getSessionId(), dto.getCategoryId(), dto.getQty(), dto.getUserId(), code);
         }
         return code;
+    }
+
+
+    @Override
+    public StockFlowDTO flow(String orderNo, Long categoryId) {
+        Map<Object, Object> map = stringRedisTemplate.opsForHash()
+                .entries(CacheKey.ORDER_STOCK + orderNo + ":" + categoryId);
+        if (map == null || map.isEmpty()) {
+            return null;
+        }
+        return StockFlowDTO.builder()
+                .sessionId(toLong(map.get("sessionId")))
+                .categoryId(toLong(map.get("categoryId")))
+                .qty(toInt(map.get("qty")))
+                .memberQty(toInt(map.get("memberQty")))
+                .realQty(toInt(map.get("realQty")))
+                .userId(toLong(map.get("userId")))
+                .status(map.get("status") == null ? null : map.get("status").toString())
+                .build();
+    }
+
+    //用于部分票档扣减失败或者消费投递失败的回滚
+    //以票档为单位,反向加回数据,修改流水状态
+    @Override
+    public int rollback(StockDeductDTO dto) {
+        StockFlowDTO flow = flow(dto.getOrderNo(), dto.getCategoryId());
+        if (flow == null) {
+            log.warn("回补跳过：流水不存在 orderNo={} categoryId={}", dto.getOrderNo(), dto.getCategoryId());
+            return 1;
+        }
+        if (StockFlowStatus.RELEASED.name().equals(flow.getStatus())) {
+            log.info("回补跳过：已释放 orderNo={} categoryId={}", dto.getOrderNo(), dto.getCategoryId());
+            return 1;   // 幂等：已回补过
+        }
+        List<String> keys = List.of(
+                CacheKey.STOCK_REAL + dto.getSessionId(),
+                CacheKey.STOCK_MEMBER + dto.getSessionId(),
+                CacheKey.LIMIT + dto.getSessionId(),
+                CacheKey.IDCARD + dto.getSessionId(),
+                CacheKey.ORDER_STOCK + dto.getOrderNo() + ":" + dto.getCategoryId());
+
+        List<String> args = new ArrayList<>(5 + dto.getIdCards().size());
+        args.add(String.valueOf(dto.getCategoryId()));
+        args.add(String.valueOf(dto.getQty()));
+        args.add(String.valueOf(dto.getUserId()));
+        args.add(String.valueOf(flow.getMemberQty() == null ? 0 : flow.getMemberQty()));
+        args.add(String.valueOf(flow.getRealQty() == null ? 0 : flow.getRealQty()));
+        args.addAll(dto.getIdCards());
+
+        Long result = stringRedisTemplate.execute(ROLLBACK_SCRIPT, keys, args.toArray());
+        int code = (result == null ? -1 : result.intValue());
+        log.info("库存回补 orderNo={} categoryId={} qty={} memberQty={} realQty={} code={}",
+                dto.getOrderNo(), dto.getCategoryId(), dto.getQty(),
+                flow.getMemberQty(), flow.getRealQty(), code);
+        return code;
+    }
+
+    private static Long toLong(Object v) {
+        return v == null ? null : Long.valueOf(v.toString());
+    }
+
+    private static Integer toInt(Object v) {
+        return v == null ? null : Integer.valueOf(v.toString());
     }
 }

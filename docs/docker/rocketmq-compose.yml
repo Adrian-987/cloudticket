@@ -5,7 +5,9 @@
 #   docker compose -f rocketmq-compose.yml down        # 停止并删除容器（镜像保留）
 #   docker compose -f rocketmq-compose.yml logs -f     # 看日志
 #
-# 注意：brokerIP1 必须是【宿主机可达 IP】（换 WiFi 后要改这里并重启）
+# 注意：brokerIP1 必须是【客户端可达 IP】
+#   本机开发（后端也在本机跑）：用 127.0.0.1（换 WiFi 也不用改，端口已映射到宿主机）
+#   手机/其他机器要连 MQ：改成宿主机局域网 IP（如 192.168.x.x）
 name: cloudticket-mq
 
 services:
@@ -33,7 +35,7 @@ services:
       JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m"
     command: >
       sh -c 'sed -i "/^brokerIP1/d" /home/rocketmq/rocketmq-5.3.1/conf/broker.conf;
-             echo "brokerIP1=10.179.122.204" >> /home/rocketmq/rocketmq-5.3.1/conf/broker.conf;
+             echo "brokerIP1=127.0.0.1" >> /home/rocketmq/rocketmq-5.3.1/conf/broker.conf;
              sh /home/rocketmq/rocketmq-5.3.1/bin/mqbroker -n namesrv:9876 -c /home/rocketmq/rocketmq-5.3.1/conf/broker.conf'
     networks:
       - rmq-net

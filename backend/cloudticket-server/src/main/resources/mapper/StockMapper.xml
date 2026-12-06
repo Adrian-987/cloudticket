@@ -6,9 +6,11 @@
 
     <update id="saveCount">
         UPDATE session_category_stock
-        SET sold_count = sold_count + #{size}
+        SET sold_count        = sold_count + #{size1},
+        sold_member_count = sold_member_count + #{size2}
         WHERE session_id = #{sessionId} AND category_id = #{categoryId}
-        AND stock - sold_count >= #{size}
+        AND stock - sold_count >= #{size1}
+        AND member_stock - sold_member_count >= #{size2}
     </update>
     <update id="cancelCount">
         UPDATE session_category_stock

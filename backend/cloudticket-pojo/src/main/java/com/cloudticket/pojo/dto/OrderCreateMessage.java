@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Data @Builder
@@ -21,5 +22,6 @@ public class OrderCreateMessage {
     Integer realQty;          // ← 补（关键）：从公开池扣了几张
     BigDecimal amount;
     BigDecimal payAmount;
-    List<OrderItemCreateDTO> items;
+    LocalDateTime expireTime;   // ← 同步段算好，消费者直接落库（重试不漂移）
+    List<OrderCreateItemMessage> items;
 }

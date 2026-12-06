@@ -17,16 +17,20 @@ public interface OrderService extends IService<Orders> {
     CursorPageResult<UserOrderVO> orderUserPage(UserOrderPageQuery userOrderPageQuery);
 
     /** 订单详情（明细按票档聚合 + 票列表） */
-    UserOrderDetailVO orderDetail(Long orderId);
+    /** 订单详情（按 orderNo，P3 异步下单只能用业务号查） */
+    UserOrderDetailVO orderDetail(String orderNo);
 
     /** 主办方订单分页（数据权限：只看自己名下） */
     PageResult<MerchantOrderVO> merchantOrderPage(MerchantOrderPageQuery query);
 
-    void orderCancel(Long id);
+    /** 取消订单（按 orderNo） */
+    void orderCancel(String orderNo);
 
     MerchantOrderDetailVO selectOrder(Long id);
 
     PageResult<AdminVipOrderVO> vipOrderPage(OrderVipPageQuery orderVipPageQuery);
 
     UserCreateVipVO userVipCreate(UserVipCreateDTO userVipCreateDTO);
+
+    void createOrderFromMq(OrderCreateMessage body);
 }

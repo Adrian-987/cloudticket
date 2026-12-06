@@ -23,8 +23,8 @@ public interface OrderMapper extends BaseMapper<Orders> {
                                           @Param("cursor") Long cursor,
                                           @Param("limit") Integer limit);
 
-    /** 订单详情主查询（订单 + 演出 + 场次，一对一；归属校验 user_id） */
-    UserOrderDetailVO selectUserOrderDetail(@Param("orderId") Long orderId,
+    /** 订单详情主查询（订单 + 演出 + 场次，一对一；按 orderNo + 归属校验 user_id） */
+    UserOrderDetailVO selectUserOrderDetail(@Param("orderNo") String orderNo,
                                             @Param("userId") Long userId);
 
     /** 主办方订单分页（数据权限 merchant_id + 可选状态/演出/订单号） */

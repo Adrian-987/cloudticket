@@ -1,12 +1,15 @@
 package com.cloudticket.service.impl;
 
-import cn.hutool.db.sql.Order;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudticket.common.constant.CacheKey;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
+import com.cloudticket.common.exception.MqBizException;
 import com.cloudticket.common.result.CursorPageResult;
 import com.cloudticket.common.result.PageResult;
 import com.cloudticket.mapper.*;
@@ -14,10 +17,13 @@ import com.cloudticket.pojo.dto.*;
 import com.cloudticket.pojo.entity.*;
 import com.cloudticket.pojo.enums.*;
 import com.cloudticket.pojo.vo.*;
+import com.cloudticket.rocketmq.MqProducer;
 import com.cloudticket.service.OrderService;
+import com.cloudticket.service.StockService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +40,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
 
     /** 待支付订单有效期（分钟） */
     private static final int PAY_EXPIRE_MINUTES = 15;
+    private static final String ORDER_VO_STATUS_DESC="处理中";
+    private static final int STOCK_NO_STOCK=1;
+    private static final int STOCK_OVER_LIMIT=2;
+    private static final int STOCK_IDCARD_DUPLICATE=3;
+    private static final int STOCK_LOADED=5;
 
     @Autowired
     OrderMapper orderMapper;
@@ -64,6 +75,15 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
 
     @Autowired
     UserMapper userMapper;
+
+    @Autowired
+    StockService stockService;
+
+    @Autowired
+    MqProducer mqProducer;
+
+    @Autowired
+    RedisTemplate redisTemplate;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -171,60 +191,98 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                     .multiply(BigDecimal.valueOf(entry.getValue())));
         }
         BigDecimal payAmount = amount;   // P1 无券，discount = 0
-
-        // ===== ⑧ 扣库存：条件更新（rows=0 → 库存不足） =====
-        for (Map.Entry<Long, Integer> entry : currentMap.entrySet()) {
-            int rows = stockMapper.saveCount(sessionId, entry.getKey(), entry.getValue());
-            if (rows == 0) {
-                log.warn("库存不足 showId={} sessionId={} categoryId={} qty={}",
-                        showInfo.getId(), sessionId, entry.getKey(), entry.getValue());
-                throw new BaseException("票档「" + categoryMap.get(entry.getKey()).getName() + "」库存不足");
+        String orderNo=generateOrderNo();
+        // 支付截止时间：同步段算一次，消息和返回共用（重试不漂移）
+        LocalDateTime expireTime = LocalDateTime.now().plusMinutes(PAY_EXPIRE_MINUTES);
+        //判定是不是vip
+        User user = userMapper.selectById(currentId);
+        boolean isVip = user.getVipLevel() != null && user.getVipLevel() == 1
+                && user.getVipExpireTime() != null
+                && user.getVipExpireTime().isAfter(LocalDateTime.now());
+        // ① 按票档聚合证件（同票档拆多个 item 也能合并）
+        Map<Long, List<String>> cardsByCategory = new LinkedHashMap<>();
+        Map<Long, List<Long>> attendeeIdsByCategory = new LinkedHashMap<>();
+        for (OrderItemCreateDTO item : items) {
+            for (Long aid : item.getAttendeeIds()) {
+                cardsByCategory.computeIfAbsent(item.getCategoryId(), k -> new ArrayList<>())
+                        .add(attendeeMap.get(aid).getIdCardNo());
+                attendeeIdsByCategory.computeIfAbsent(item.getCategoryId(), k -> new ArrayList<>()).add(aid);
             }
         }
-        log.info("库存扣减 showId={} sessionId={} detail={}", showInfo.getId(), sessionId, currentMap);
+        List<StockDeductDTO> list=new ArrayList<>();
+        for (Map.Entry<Long,List<String>> entry:cardsByCategory.entrySet()){
+            StockDeductDTO dto = StockDeductDTO.builder()
+                    .sessionId(sessionId)
+                    .categoryId(entry.getKey())
+                    .qty(entry.getValue().size())
+                    .userId(currentId)
+                    .vip(isVip)
+                    .limitPerUser(categoryMap.get(entry.getKey()).getLimitPerUser())
+                    .idCards(entry.getValue())
+                    .orderNo(orderNo)
+                    .build();
+            int success = stockService.deduct(dto);
+            if (success!=0){
+                list.forEach(dto1->{
+                    stockService.rollback(dto1);
 
-        // ===== ⑨ 订单主表 =====
-        int totalTickets = items.stream().mapToInt(i -> i.getAttendeeIds().size()).sum();
-        Orders order = Orders.builder()
-                .orderNo(generateOrderNo())
+                });
+                // 更好：按 code 给具体原因
+                switch (success) {
+                    case STOCK_NO_STOCK: throw new BaseException("票档售罄");
+                    case STOCK_OVER_LIMIT: throw new BaseException("超出限购");
+                    case STOCK_IDCARD_DUPLICATE: throw new BaseException("该证件已购买过本场次");
+                    case STOCK_LOADED: throw new BaseException("该场次未开售");
+                    default: throw new BaseException("下单失败，请重试");
+                }
+            }
+            list.add(dto);
+        }
+        int memQty=0,realQty=0;
+        List<OrderCreateItemMessage> list1=new ArrayList<>();
+        for (Map.Entry<Long,List<Long>> entry:attendeeIdsByCategory.entrySet()){
+            StockFlowDTO flow = stockService.flow(orderNo,entry.getKey());
+            memQty+= flow.getMemberQty();
+            realQty+=flow.getRealQty();
+            OrderCreateItemMessage message = OrderCreateItemMessage.builder()
+                    .categoryId(entry.getKey())
+                    .attendeeIds(entry.getValue())
+                    .memberQty(flow.getMemberQty())
+                    .realQty(flow.getRealQty())
+                    .build();
+            list1.add(message);
+        }
+        OrderCreateMessage message = OrderCreateMessage
+                .builder()
+                .orderNo(orderNo)
                 .userId(currentId)
                 .merchantId(showInfo.getMerchantId())
                 .showId(showInfo.getId())
                 .sessionId(sessionId)
-                .orderType(1)      // 1 演出票
-                .memberQty(0)      // P1 只走公开池（P3 会员由 Lua 跨池）
-                .realQty(totalTickets)
+                .memberQty(memQty)
+                .realQty(realQty)
                 .amount(amount)
-                .discountAmount(BigDecimal.ZERO)
                 .payAmount(payAmount)
-                .status(OrderStatus.WAIT_PAY.getCode())
-                .expireTime(LocalDateTime.now().plusMinutes(PAY_EXPIRE_MINUTES))
+                .expireTime(expireTime)
+                .items(list1)
                 .build();
-        orderMapper.insert(order);
-
-        // ===== ⑩ 订单明细：一行 = 一个观演人（姓名/证件快照） =====
-        for (OrderItemCreateDTO item : items) {
-            TicketCategory category = categoryMap.get(item.getCategoryId());
-            for (Long attendeeId : item.getAttendeeIds()) {
-                Attendee attendee = attendeeMap.get(attendeeId);
-                orderItemMapper.insert(OrderItem.builder()
-                        .orderId(order.getId())
-                        .categoryId(item.getCategoryId())
-                        .pool(1)                    // P1 全公开池（P3 按 Lua 结果分池）
-                        .unitPrice(category.getPrice())
-                        .attendeeName(attendee.getName())
-                        .idCardNo(attendee.getIdCardNo())
-                        .build());
-            }
+        try {
+            mqProducer.sendSync("cloudticket-order:CREATE",message,orderNo);
+        } catch (Exception e) {
+            list.forEach(o->{
+                stockService.rollback(o);
+            });
+            throw new BaseException("系统繁忙,请重试");
         }
-
-        log.info("订单创建 orderNo={} userId={} showId={} sessionId={} amount={}",
-                order.getOrderNo(), currentId, showInfo.getId(), sessionId, payAmount);
+        // ⑫ 返回"排队中"
         return UserCreateOrderVO.builder()
-                .orderId(order.getId())
-                .orderNo(order.getOrderNo())
+                .orderNo(orderNo)
+                .orderId(null)
                 .payAmount(payAmount)
-                .expireTime(order.getExpireTime())
+                .expireTime(expireTime)
+                .status(0)
+                .statusDesc(ORDER_VO_STATUS_DESC)
+                .tip("订单已提交，正在为您锁定票位，请稍候")
                 .build();
     }
 
@@ -341,18 +399,25 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void orderCancel(Long id) {
+    public void orderCancel(String orderNo) {
+        // 先按 orderNo + 归属查订单，拿内部 id
+        Orders order = getOne(new LambdaQueryWrapper<Orders>()
+                .eq(Orders::getOrderNo, orderNo)
+                .eq(Orders::getUserId, BaseContext.getCurrentId()));
+        if (order == null) {
+            throw new BaseException("订单不存在");
+        }
+        Long id = order.getId();
         Boolean success=lambdaUpdate().set(Orders::getStatus,OrderStatus.CANCELLED.getCode())
                 .eq(Orders::getId,id)
                 .eq(Orders::getStatus,OrderStatus.WAIT_PAY.getCode())
                 .eq(Orders::getUserId,BaseContext.getCurrentId())
                 .update();
         if (!success){
-            log.warn("取消失败 orderId={} userId={}（状态已刷新或不存在）", id, BaseContext.getCurrentId());
+            log.warn("取消失败 orderNo={} userId={}（状态已刷新或不存在）", orderNo, BaseContext.getCurrentId());
             throw new BaseException("该订单状态已刷新或该订单不存在");
         }
-        Orders orders = getById(id);
-        Long sessionId = orders.getSessionId();
+        Long sessionId = order.getSessionId();
         List<CategoryCountVO> list=orderItemMapper.selectCount1(id);
         for (CategoryCountVO categoryCountVO:list){
             // 按票来源池回补：1公开池 → cancelCount；2会员池 → cancelMemberCount
@@ -361,13 +426,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                     : stockMapper.cancelCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt());
             if (row == 0) {
                 log.warn("库存回补失败 orderNo={} sessionId={} categoryId={} pool={} cnt={}",
-                        orders.getOrderNo(), sessionId, categoryCountVO.getCategoryId(),
+                        orderNo, sessionId, categoryCountVO.getCategoryId(),
                         categoryCountVO.getPool(), categoryCountVO.getCnt());
                 throw new BaseException("库存回补失败");
             }
         }
-        log.info("订单取消 orderNo={} userId={} 库存已回补",
-                orders.getOrderNo(), orders.getUserId());
+        log.info("订单取消 orderNo={} userId={} 库存已回补", orderNo, order.getUserId());
     }
 
     @Override
@@ -434,13 +498,98 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
     }
 
     @Override
-    public UserOrderDetailVO orderDetail(Long orderId) {
-        // ① 主查询（订单 + 演出 + 场次，一对一；归属校验）
-        UserOrderDetailVO vo = orderMapper.selectUserOrderDetail(orderId, BaseContext.getCurrentId());
+    @Transactional(rollbackFor = Exception.class)
+    public void createOrderFromMq(OrderCreateMessage body) {
+        LambdaQueryWrapper<Orders> eq = Wrappers.lambdaQuery(Orders.class).eq(Orders::getOrderNo, body.getOrderNo());
+        if (exists(eq)){
+            log.info("幂等命中 orderNo={}", body.getOrderNo());   // 打日志（观察重复率）
+            return;
+        }
+        // ① 批量查观演人（所有票档的 attendeeIds 合并去重）
+        List<Long> allAttendeeIds = body.getItems().stream()
+                .flatMap(i -> i.getAttendeeIds().stream())
+                .distinct().toList();
+        Map<Long,Attendee>attendeeMap = attendeeMapper.selectBatchIds(allAttendeeIds).stream()
+                .collect(Collectors.toMap(Attendee::getId, a -> a));
+        try {
+            Orders order = Orders.builder()
+                    .orderNo(body.getOrderNo())
+                    .userId(body.getUserId())
+                    .merchantId(body.getMerchantId())
+                    .showId(body.getShowId())
+                    .sessionId(body.getSessionId())
+                    .orderType(1)      // 1 演出票
+                    .memberQty(body.getMemberQty())
+                    .realQty(body.getRealQty())
+                    .amount(body.getAmount())
+                    .discountAmount(BigDecimal.ZERO)
+                    .payAmount(body.getPayAmount())
+                    .status(OrderStatus.WAIT_PAY.getCode())
+                    .expireTime(body.getExpireTime())
+                    .build();
+            orderMapper.insert(order);
+
+
+            // ② 批量查票档单价
+            List<Long> categoryIds = body.getItems().stream()
+                    .map(OrderCreateItemMessage::getCategoryId)
+                    .distinct().toList();
+            Map<Long, BigDecimal> categoryMap = ticketCategoryMapper.selectByIds(categoryIds).stream()
+                    .collect(Collectors.toMap(TicketCategory::getId, TicketCategory::getPrice));
+            List<OrderItem> list=new ArrayList<>();
+            for (OrderCreateItemMessage message:body.getItems()) {
+                int rows = stockMapper.saveCount(body.getSessionId(), message.getCategoryId(), message.getRealQty(), message.getMemberQty());
+                if (rows == 0) {
+                    log.warn("库存不足 showId={} sessionId={} categoryId={} realqty={} memqty={}",
+                            body.getShowId(),body.getSessionId(), message.getCategoryId(), body.getRealQty(),body.getMemberQty());
+                    throw new MqBizException("库存不足");
+                }
+                int remainMember = message.getMemberQty();
+                for (Long attendeeId : message.getAttendeeIds()) {
+                    int pool = remainMember > 0 ? 2 : 1;
+                    if (remainMember > 0) remainMember--;
+                    OrderItem orderItem = OrderItem.builder()
+                            .orderId(order.getId())
+                            .categoryId(message.getCategoryId())
+                            .pool(pool)
+                            .unitPrice(categoryMap.get(message.getCategoryId()))
+                            .attendeeName(attendeeMap.get(attendeeId).getName())
+                            .idCardNo(attendeeMap.get(attendeeId).getIdCardNo())
+                            .build();
+                    list.add(orderItem);
+                }
+            }
+            orderItemMapper.insert(list);
+        } catch (MqBizException e) {
+            //业务永久失败：先回补 Redis（撤销预扣），再抛给基类落表
+            for (OrderCreateItemMessage item : body.getItems()) {
+                // 该票档的证件列表（和 Lua 扣减时传的是同一批）
+                List<String> cards = item.getAttendeeIds().stream()
+                        .map(id -> attendeeMap.get(id).getIdCardNo())
+                        .toList();
+                StockDeductDTO dto = StockDeductDTO.builder()
+                        .sessionId(body.getSessionId())
+                        .categoryId(item.getCategoryId())
+                        .qty(item.getAttendeeIds().size())
+                        .userId(body.getUserId())
+                        .orderNo(body.getOrderNo())
+                        .idCards(cards)   // ← 关键：回补要删证件
+                        .build();
+                stockService.rollback(dto);           // 库存+回 / 限购-回 / 证件删 / 流水 RELEASED
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public UserOrderDetailVO orderDetail(String orderNo) {
+        // ① 主查询（按 orderNo；P3 异步下单只返回业务号）
+        UserOrderDetailVO vo = orderMapper.selectUserOrderDetail(orderNo, BaseContext.getCurrentId());
         if (vo == null) {
             throw new BaseException("订单不存在");
         }
         vo.setStatusDesc(OrderStatus.of(vo.getStatus()).getDesc());
+        Long orderId = vo.getOrderId();   // 后续明细/票查询用内部 id
 
         // ② 明细：平铺票位 → 按票档聚合
         List<OrderItem> orderItems = orderItemMapper.selectList(

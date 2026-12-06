@@ -20,6 +20,7 @@ AGENTS.md
 .DS_Store
 Thumbs.db
 *.log
+logs/
 HELP.md
 
 # ---- 密钥类配置（以后敏感信息放这个文件，永不进 git）----

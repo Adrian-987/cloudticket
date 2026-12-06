@@ -3,6 +3,7 @@ package com.cloudticket.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cloudticket.pojo.entity.OrderItem;
 import com.cloudticket.pojo.vo.CategoryCountVO;
+import com.cloudticket.pojo.vo.CategoryUserCountVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -21,4 +22,7 @@ public interface OrderItemMapper extends BaseMapper<OrderItem> {
 
     /** 取消订单回补：该订单每个票档的票位数 */
     List<CategoryCountVO> selectCount1(@Param("orderId") Long orderId);
+
+    /** 装载历史限购：该场次每个票档每个用户的历史已购数（排除取消/退款） */
+    List<CategoryUserCountVO> selectHistoryLimit(@Param("sessionId") Long sessionId);
 }

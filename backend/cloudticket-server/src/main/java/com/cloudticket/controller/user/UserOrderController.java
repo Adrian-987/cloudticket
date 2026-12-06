@@ -39,15 +39,15 @@ public class UserOrderController {
         return Result.success(orderService.orderUserPage(userOrderPageQuery));
     }
 
-    /** 订单详情（明细按档聚合 + 票列表） */
-    @GetMapping("/orders/{id}")
-    public Result<UserOrderDetailVO> orderDetail(@PathVariable Long id) {
-        return Result.success(orderService.orderDetail(id));
+    /** 订单详情（按 orderNo；P3 异步下单只返回业务号） */
+    @GetMapping("/orders/{orderNo}")
+    public Result<UserOrderDetailVO> orderDetail(@PathVariable String orderNo) {
+        return Result.success(orderService.orderDetail(orderNo));
     }
 
-    @PostMapping("/orders/{id}/cancel")
-    public Result orderCancel(@PathVariable Long id){
-        orderService.orderCancel(id);
+    @PostMapping("/orders/{orderNo}/cancel")
+    public Result orderCancel(@PathVariable String orderNo){
+        orderService.orderCancel(orderNo);
         return Result.success();
     }
 

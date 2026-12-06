@@ -43,8 +43,9 @@ if (#ARGV - 7) ~= qty then
     return 4
 end
 
--- 2. 限购校验
-local bought = tonumber(redis.call('HGET', KEYS[3], userId) or '0')
+-- 2. 限购校验（票档级：field = "categoryId:userId"，A档/ B档 各算各的）
+local limitField = categoryId .. ':' .. userId
+local bought = tonumber(redis.call('HGET', KEYS[3], limitField) or '0')
 if bought + qty > limitPerUser then
     return 2
 end
@@ -83,7 +84,7 @@ if fromReal > 0 then
 end
 
 -- 6. 记录限购 + 证件
-redis.call('HINCRBY', KEYS[3], userId, qty)
+redis.call('HINCRBY', KEYS[3], limitField, qty)
 for i = 8, #ARGV do
     redis.call('SADD', KEYS[4], ARGV[i])
 end

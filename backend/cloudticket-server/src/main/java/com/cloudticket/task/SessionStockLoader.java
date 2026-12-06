@@ -2,14 +2,18 @@ package com.cloudticket.task;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cloudticket.common.constant.CacheKey;
+import com.cloudticket.mapper.OrderItemMapper;
 import com.cloudticket.mapper.StockMapper;
 import com.cloudticket.pojo.entity.SessionCategoryStock;
+import com.cloudticket.pojo.vo.CategoryUserCountVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Component
 @Slf4j
@@ -17,6 +21,9 @@ public class SessionStockLoader {
 
     @Autowired
     StockMapper stockMapper;
+
+    @Autowired
+    OrderItemMapper orderItemMapper;
 
     @Autowired
     RedisTemplate redisTemplate;
@@ -40,7 +47,17 @@ public class SessionStockLoader {
             redisTemplate.opsForHash().put(key2,
                     String.valueOf(s.getCategoryId()), String.valueOf(member));
         }
-        log.info("库存装载完成 sessionId={} 票档数={}", sessionId, list.size());
+        // 历史限购装载（field = "票档:用户"，与 Lua 的 limitField 格式一致）
+        List<CategoryUserCountVO> history = orderItemMapper.selectHistoryLimit(sessionId);
+        if (!history.isEmpty()) {
+            Map<String, String> limitMap = new HashMap<>();
+            for (CategoryUserCountVO h : history) {
+                limitMap.put(h.getCategoryId() + ":" + h.getUserId(), String.valueOf(h.getCnt()));
+            }
+            redisTemplate.opsForHash().putAll(CacheKey.LIMIT + sessionId, limitMap);
+        }
+        log.info("库存装载完成 sessionId={} 票档数={} 历史限购记录={}",
+                sessionId, list.size(), history.size());
     }
 
     public void clearSessionStock(Long sessionId) {

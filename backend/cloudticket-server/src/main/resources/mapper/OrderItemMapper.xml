@@ -33,4 +33,12 @@
         WHERE order_id = #{orderId}
         GROUP BY category_id, pool
     </select>
+    <select id="selectHistoryLimit" resultType="com.cloudticket.pojo.vo.CategoryUserCountVO">
+        SELECT oi.category_id AS categoryId, o.user_id AS userId, COUNT(*) AS cnt
+        FROM order_item oi
+        JOIN orders o ON o.id = oi.order_id
+        WHERE o.session_id = #{sessionId}
+        AND o.status NOT IN (5, 7)
+        GROUP BY oi.category_id, o.user_id
+    </select>
 </mapper>

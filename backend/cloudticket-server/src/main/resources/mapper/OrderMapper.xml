@@ -43,7 +43,7 @@
         FROM orders o
         LEFT JOIN show_info    si ON si.id = o.show_id
         LEFT JOIN show_session ss ON ss.id = o.session_id
-        WHERE o.id = #{orderId} AND o.user_id = #{userId}
+        WHERE o.order_no = #{orderNo} AND o.user_id = #{userId}
     </select>
 
     <!-- 主办方订单分页：数据权限 merchant_id；买家昵称/手机尾号；票数用子查询 -->
