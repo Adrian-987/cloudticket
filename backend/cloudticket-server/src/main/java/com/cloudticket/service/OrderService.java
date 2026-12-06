@@ -33,4 +33,8 @@ public interface OrderService extends IService<Orders> {
     UserCreateVipVO userVipCreate(UserVipCreateDTO userVipCreateDTO);
 
     void createOrderFromMq(OrderCreateMessage body);
+
+    void cancelTimeout(String orderNo);
+
+     void doCancel(Orders order);
 }

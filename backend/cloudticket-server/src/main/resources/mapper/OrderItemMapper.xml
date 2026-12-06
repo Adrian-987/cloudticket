@@ -41,4 +41,7 @@
         AND o.status NOT IN (5, 7)
         GROUP BY oi.category_id, o.user_id
     </select>
+    <select id="selectIdCards" resultType="java.lang.String">
+        select id_card_no from order_item  where order_id=#{orderId} and category_id=#{categoryId}
+    </select>
 </mapper>

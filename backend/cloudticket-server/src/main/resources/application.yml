@@ -10,6 +10,12 @@ spring:
     url: jdbc:mysql://${ck.datasource.host}:${ck.datasource.port}/${ck.datasource.database}?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true
     username: ${ck.datasource.username}
     password: ${ck.datasource.password}
+    hikari:
+      # 高并发下单：默认 10 连接会在 100 并发下排队（压测 P95 351ms 的主因之一）
+      maximum-pool-size: 30
+      minimum-idle: 10
+      connection-timeout: 3000
+      max-lifetime: 1800000
   data:
     redis:
       host: ${ck.redis.host}

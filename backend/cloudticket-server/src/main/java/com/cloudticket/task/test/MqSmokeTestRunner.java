@@ -1,4 +1,4 @@
-package com.cloudticket.task;
+package com.cloudticket.task.test;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.producer.SendResult;

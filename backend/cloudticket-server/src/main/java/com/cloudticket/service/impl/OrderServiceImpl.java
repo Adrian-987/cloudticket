@@ -407,32 +407,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         if (order == null) {
             throw new BaseException("订单不存在");
         }
-        Long id = order.getId();
-        Boolean success=lambdaUpdate().set(Orders::getStatus,OrderStatus.CANCELLED.getCode())
-                .eq(Orders::getId,id)
-                .eq(Orders::getStatus,OrderStatus.WAIT_PAY.getCode())
-                .eq(Orders::getUserId,BaseContext.getCurrentId())
-                .update();
-        if (!success){
-            log.warn("取消失败 orderNo={} userId={}（状态已刷新或不存在）", orderNo, BaseContext.getCurrentId());
-            throw new BaseException("该订单状态已刷新或该订单不存在");
-        }
-        Long sessionId = order.getSessionId();
-        List<CategoryCountVO> list=orderItemMapper.selectCount1(id);
-        for (CategoryCountVO categoryCountVO:list){
-            // 按票来源池回补：1公开池 → cancelCount；2会员池 → cancelMemberCount
-            int row = (categoryCountVO.getPool() != null && categoryCountVO.getPool() == 2)
-                    ? stockMapper.cancelMemberCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt())
-                    : stockMapper.cancelCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt());
-            if (row == 0) {
-                log.warn("库存回补失败 orderNo={} sessionId={} categoryId={} pool={} cnt={}",
-                        orderNo, sessionId, categoryCountVO.getCategoryId(),
-                        categoryCountVO.getPool(), categoryCountVO.getCnt());
-                throw new BaseException("库存回补失败");
-            }
-        }
-        log.info("订单取消 orderNo={} userId={} 库存已回补", orderNo, order.getUserId());
+        doCancel(order);
     }
+
+
 
     @Override
     public MerchantOrderDetailVO selectOrder(Long id) {
@@ -582,6 +560,21 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
     }
 
     @Override
+    public void cancelTimeout(String orderNo) {
+        Orders orders=getOne(Wrappers.lambdaQuery(Orders.class).eq(Orders::getOrderNo,orderNo));
+        if (orders==null){
+            log.warn("超时消息对应订单不存在（未落库）orderNo={}", orderNo);
+            return;
+        }
+        if (!orders.getStatus().equals(OrderStatus.WAIT_PAY.getCode())){
+            log.warn("该订单状态已发生改变,无需取消 orderNo={}",orderNo);
+            return;
+        }
+        doCancel(orders);
+
+    }
+
+    @Override
     public UserOrderDetailVO orderDetail(String orderNo) {
         // ① 主查询（按 orderNo；P3 异步下单只返回业务号）
         UserOrderDetailVO vo = orderMapper.selectUserOrderDetail(orderNo, BaseContext.getCurrentId());
@@ -637,14 +630,6 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         return vo;
     }
 
-    /** 姓名脱敏：保留姓，其余变 *（张三 → 张*） */
-    private String maskName(String name) {
-        if (name == null || name.length() <= 1) {
-            return name;
-        }
-        return name.charAt(0) + "*".repeat(name.length() - 1);
-    }
-
     @Override
     public PageResult<MerchantOrderVO> merchantOrderPage(MerchantOrderPageQuery query) {
         Page<MerchantOrderVO> page = new Page<>(query.getPageNum(), query.getPageSize());
@@ -654,6 +639,50 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             vo.setBuyerNickname(maskNickname(vo.getBuyerNickname()));
         });
         return new PageResult<>((int) page.getTotal(), page.getRecords());
+    }
+
+    @Override
+    public void doCancel(Orders order) {
+        Long id = order.getId();
+        String orderNo =order.getOrderNo();
+        Boolean success=lambdaUpdate().set(Orders::getStatus,OrderStatus.CANCELLED.getCode())
+                .eq(Orders::getId,id)
+                .eq(Orders::getStatus,OrderStatus.WAIT_PAY.getCode())
+                .update();
+        if (!success){
+            log.warn("取消失败 orderNo={} （状态已刷新或不存在）", orderNo);
+            throw new BaseException("该订单状态已刷新或该订单不存在");
+        }
+        Long sessionId = order.getSessionId();
+        List<CategoryCountVO> list=orderItemMapper.selectCount1(id);
+        for (CategoryCountVO categoryCountVO:list){
+            // 按票来源池回补：1公开池 → cancelCount；2会员池 → cancelMemberCount
+            int row = (categoryCountVO.getPool() != null && categoryCountVO.getPool() == 2)
+                    ? stockMapper.cancelMemberCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt())
+                    : stockMapper.cancelCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt());
+            if (row == 0) {
+                log.warn("库存回补失败 orderNo={} sessionId={} categoryId={} pool={} cnt={}",
+                        orderNo, sessionId, categoryCountVO.getCategoryId(),
+                        categoryCountVO.getPool(), categoryCountVO.getCnt());
+                throw new BaseException("库存回补失败");
+            }
+            List<String> cards = orderItemMapper.selectIdCards(order.getId(), categoryCountVO.getCategoryId());  // 新增 SQL
+            stockService.rollback(StockDeductDTO.builder()
+                    .orderNo(order.getOrderNo()).categoryId(categoryCountVO.getCategoryId())
+                    .sessionId(order.getSessionId()).qty(categoryCountVO.getCnt())
+                    .userId(order.getUserId()).idCards(cards)
+                    .build());
+        }
+
+        log.info("订单取消 orderNo={} userId={} 库存已回补", orderNo, order.getUserId());
+    }
+
+    /** 姓名脱敏：保留姓，其余变 *（张三 → 张*） */
+    private String maskName(String name) {
+        if (name == null || name.length() <= 1) {
+            return name;
+        }
+        return name.charAt(0) + "*".repeat(name.length() - 1);
     }
 
     /** 昵称脱敏：保留首字 + ***（小星 → 小***） */
@@ -681,4 +710,6 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         return "TK"+LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
                 + String.format("%06d", ThreadLocalRandom.current().nextInt(1_000_000));
     }
+
+
 }

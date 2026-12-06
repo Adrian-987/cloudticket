@@ -1,4 +1,4 @@
-package com.cloudticket.task;
+package com.cloudticket.task.test;
 
 import com.cloudticket.pojo.dto.StockDeductDTO;
 import com.cloudticket.pojo.dto.StockFlowDTO;

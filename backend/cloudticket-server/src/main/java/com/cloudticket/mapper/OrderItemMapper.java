@@ -25,4 +25,6 @@ public interface OrderItemMapper extends BaseMapper<OrderItem> {
 
     /** 装载历史限购：该场次每个票档每个用户的历史已购数（排除取消/退款） */
     List<CategoryUserCountVO> selectHistoryLimit(@Param("sessionId") Long sessionId);
+
+    List<String> selectIdCards(@Param("orderId") Long orderId, @Param("categoryId") Long categoryId);
 }
