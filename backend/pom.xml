@@ -26,6 +26,7 @@
         <jjwt.version>0.12.6</jjwt.version>
         <redission.version>3.50.0</redission.version>
         <rocketmq.version>2.3.1</rocketmq.version>
+        <alipay.version>4.39.79.ALL</alipay.version>
     </properties>
 
     <!-- 第三方依赖版本统一在父 pom 管理，子模块引用时不写版本号 -->
@@ -91,6 +92,11 @@
                 <groupId>org.redisson</groupId>
                 <artifactId>redisson-spring-boot-starter</artifactId>
                 <version>${redission.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.alipay.sdk</groupId>
+                <artifactId>alipay-sdk-java</artifactId>
+                <version>${alipay.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

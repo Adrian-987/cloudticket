@@ -29,7 +29,11 @@ public class Payment implements Serializable {
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /** 商户订单号（唯一索引，防重复回调） */
     private String outTradeNo;
+
+    /** 支付宝交易号（支付宝生成，退款/对账用；mock 为 MOCK_xxx） */
+    private String tradeNo;
 
     private Long orderId;
 

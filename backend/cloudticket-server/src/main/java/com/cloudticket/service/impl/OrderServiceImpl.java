@@ -1,12 +1,11 @@
 package com.cloudticket.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.alibaba.fastjson.JSON;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.cloudticket.common.constant.CacheKey;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.exception.MqBizException;
@@ -286,25 +285,29 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 .build();
     }
 
-    @Override
     @Transactional(rollbackFor = Exception.class)
-    public void orderPay(String  orderNo) {
-        //1.查询订单归属和状态
-        Long currentId = BaseContext.getCurrentId();
+    @Override
+    public void processPaySuccess(String orderNo, String tradeNo, BigDecimal totalAmount, Map<String, String> params) {
+        //1.查询订单（支付回调是系统调用，无用户上下文；归属校验在"发起支付"时做）
         Orders order = orderMapper
                 .selectOne(new LambdaQueryWrapper<Orders>().eq(Orders::getOrderNo, orderNo));
-        if(order==null||!order.getUserId().equals(currentId)){
+        if (order == null) {
             throw new BaseException("该订单不存在");
+        }
+        // 金额校验（防篡改：回调金额必须与订单实付一致）
+        if (totalAmount != null && order.getPayAmount().compareTo(totalAmount) != 0) {
+            log.error("回调金额不一致 orderNo={} 订单={} 回调={}", orderNo, order.getPayAmount(), totalAmount);
+            throw new BaseException("金额不一致");
         }
         Integer status = order.getStatus();
         if(status==OrderStatus.CANCELLED.getCode()){
-            log.warn("支付失败：订单已取消 orderNo={} userId={}", orderNo, currentId);
-            throw new BaseException("该订单已取消");
+            log.error("支付成功但订单已取消，需要退款 orderNo={} tradeNo={}", orderNo, tradeNo);
+            return;
         }
         if(status!=OrderStatus.WAIT_PAY.getCode()){
             // 已支付 / 已出票 / 已核销 / 已完成 / 退款中 / 已退款 → 统一视为"已支付过"
-            log.warn("支付失败：订单状态非待支付 orderNo={} status={}", orderNo, status);
-            throw new BaseException("该订单已支付");
+            log.info("重复回调（订单已是 {}），幂等返回 orderNo={}", status, orderNo);
+            return;
         }
         //2.修改订单状态为已支付
         Boolean success=lambdaUpdate().set(Orders::getPayTime,LocalDateTime.now())
@@ -313,22 +316,25 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 .eq(Orders::getStatus,OrderStatus.WAIT_PAY.getCode())
                 .update();
         if(!success){
-            log.warn("支付失败：订单状态已变更（并发/已取消） orderNo={}", orderNo);
-            throw new BaseException("订单状态已变更,请刷新");
+            log.info("重复回调或已处理 orderNo={}", orderNo);
+            return;
         }
         //3,创建流水
-        Payment mockPay = Payment.builder()
-                .outTradeNo("MOCK" + orderNo)
+        Payment payment = Payment.builder()
+                .outTradeNo(orderNo)                    // 商户订单号（唯一索引，防重复回调）
+                .tradeNo(tradeNo)                       // 支付宝交易号（mock 为 MOCK_xxx）
                 .orderId(order.getId())
                 .amount(order.getPayAmount())
                 .status(PaymentStatus.SUCCESS.getCode())
                 .payTime(LocalDateTime.now())
                 .callbackTime(LocalDateTime.now())
-                .callbackBody("MOCK PAY").build();
-        paymentMapper.insert(mockPay);
+                .callbackBody(JSON.toJSONString(params)) // 回调原始报文（排查/对账）
+                .build();
+        paymentMapper.insert(payment);
         //3.VIP 虚拟订单：直接完成 + 会员生效（不走出票）
         if (order.getOrderType() != null && order.getOrderType() == OrderType.VIP.getCode()) {
             lambdaUpdate().set(Orders::getStatus, OrderStatus.FINISHED.getCode())
+                    .eq(Orders::getStatus, OrderStatus.PAID.getCode())
                     .eq(Orders::getId, order.getId()).update();
 
             VipPlanStatus plan = VipPlanStatus.of(order.getVipPlanCode());
@@ -336,6 +342,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 throw new BaseException("会员档位不存在");
             }
             User user = userMapper.selectById(order.getUserId());
+            if (user == null) {
+                throw new BaseException("用户不存在");   // 防 NPE（NPE 会回滚整单）
+            }
             LocalDateTime nowTime = LocalDateTime.now();
             LocalDateTime base = (user.getVipExpireTime() != null && user.getVipExpireTime().isAfter(nowTime))
                     ? user.getVipExpireTime() : nowTime;
@@ -365,10 +374,15 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             ticketMapper.insert(ticket);
         }
         //4.直接出票
-        lambdaUpdate().set(Orders::getStatus, OrderStatus.ISSUED.getCode())
+        Boolean issued=lambdaUpdate().set(Orders::getStatus, OrderStatus.ISSUED.getCode())
                 .eq(Orders::getId, order.getId()).eq(Orders::getStatus, OrderStatus.PAID.getCode()).update();
-        log.info("订单支付成功 orderNo={} payAmount={} tickets={}",
-                orderNo, order.getPayAmount(), items.size());
+        if (!issued) {
+            log.warn("出票状态流转跳过（状态已变）orderNo={}", orderNo);
+        }else{
+            log.info("订单支付成功 orderNo={} payAmount={} tickets={}",
+                    orderNo, order.getPayAmount(), items.size());
+        }
+
     }
 
     @Override

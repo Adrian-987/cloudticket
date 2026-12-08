@@ -281,6 +281,7 @@ CREATE TABLE `ticket` (
 CREATE TABLE `payment` (
     `id`            BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
     `out_trade_no`  VARCHAR(32)   NOT NULL                COMMENT '商户单号（唯一）',
+    `trade_no`      VARCHAR(64)   NULL                    COMMENT '支付宝交易号（支付宝生成，退款/对账用）',
     `order_id`      BIGINT        NOT NULL                COMMENT '订单 id',
     `amount`        DECIMAL(10, 2) NOT NULL               COMMENT '支付金额（回调时校验与 pay_amount 一致）',
     `status`        TINYINT       NOT NULL DEFAULT 0      COMMENT '状态：0待支付 1成功 2失败 3已退款',

@@ -58,3 +58,11 @@ rocketmq:
   producer:
     group: cloudticket-producer       # 生产者组（全局唯一）
     send-message-timeout: 3000        # 发送超时 3s
+ck:
+  alipay:
+    app-id: ${ck.alipay.app-id}
+    app-private-key: ${ck.alipay.app-private-key}
+    alipay-public-key: ${ck.alipay.alipay-public-key}
+    gateway: ${ck.alipay.gateway}
+    notify-url: ${ck.alipay.notify-url}
+    return-url: ${ck.alipay.return-url}

@@ -8,11 +8,16 @@ import com.cloudticket.pojo.dto.*;
 import com.cloudticket.pojo.entity.Orders;
 import com.cloudticket.pojo.vo.*;
 import jakarta.validation.Valid;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.Map;
 
 public interface OrderService extends IService<Orders> {
     UserCreateOrderVO orderCreate(@Valid OrderCreateDTO orderCreateDTO);
 
-    void orderPay(String orderNo);
+    @Transactional(rollbackFor = Exception.class)
+    void processPaySuccess(String orderNo, String tradeNo, BigDecimal TotalAmount, Map<String, String> params);
 
     CursorPageResult<UserOrderVO> orderUserPage(UserOrderPageQuery userOrderPageQuery);
 
