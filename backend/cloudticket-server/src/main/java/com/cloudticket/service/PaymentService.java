@@ -9,5 +9,5 @@ public interface PaymentService {
 
     PayCreateVO createPay(String orderNo);
 
-    String  handleNotify(Map<String, String> params);
+    String handleNotify(Map<String, String> params);
 }

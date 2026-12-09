@@ -66,3 +66,5 @@ ck:
     gateway: ${ck.alipay.gateway}
     notify-url: ${ck.alipay.notify-url}
     return-url: ${ck.alipay.return-url}
+  pay:
+    provider: alipay   # mock / alipay
