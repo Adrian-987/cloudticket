@@ -26,7 +26,7 @@ import java.util.Map;
 @Slf4j
 @Service
 @ConditionalOnProperty(name = "ck.pay.provider", havingValue = "alipay")
-public class alipayPaymentServiceImpl implements PaymentService {
+public class AlipayPaymentServiceImpl implements PaymentService {
 
     private static final String FAILURE="failure";
     private static final String SUCCESS="success";
