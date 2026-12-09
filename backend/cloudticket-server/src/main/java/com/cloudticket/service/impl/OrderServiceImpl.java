@@ -1,5 +1,6 @@
 package com.cloudticket.service.impl;
 
+import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.alibaba.fastjson.JSON;
@@ -31,6 +32,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -87,7 +89,21 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
     @Override
     @Transactional(rollbackFor = Exception.class)
     public UserCreateOrderVO orderCreate(OrderCreateDTO orderCreateDTO) {
+
         Long sessionId = orderCreateDTO.getSessionId();
+        Long currentId = BaseContext.getCurrentId();
+
+        List<String> strings = orderCreateDTO.getItems().stream()
+                .map(i -> i.getCategoryId() + ":" + i.getAttendeeIds().stream().sorted().toList())
+                .sorted().toList();
+        //防止重复下单token标记字符串(场次id+下单人id+各个票档id和观影人id列表)
+        String raw = currentId + "|" + sessionId + "|" + strings;
+        String fingerprint= DigestUtil.md5Hex(raw);
+        String key="order:dedup:"+fingerprint;
+        Boolean first = redisTemplate.opsForValue().setIfAbsent(key, 1, 10, TimeUnit.SECONDS);
+        if (Boolean.FALSE.equals(first)) {
+            throw new BaseException("请勿重复提交，请稍后再试");
+        }
 
         // ===== ① 场次 + 演出：判空 / 状态 / 时间窗口 =====
         ShowSession session = sessionMapper.selectById(sessionId);
@@ -126,7 +142,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         }
 
         // ===== ③ 观演人归属（一次查全部，别人的查不出来） =====
-        Long currentId = BaseContext.getCurrentId();
+
         List<Attendee> attendees = attendeeMapper.selectList(
                 new LambdaQueryWrapper<Attendee>()
                         .in(Attendee::getId, allAttendeeIds)
