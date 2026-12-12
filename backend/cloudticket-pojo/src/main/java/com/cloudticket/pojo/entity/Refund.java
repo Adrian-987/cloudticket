@@ -47,6 +47,12 @@ public class Refund implements Serializable {
 
     private String auditRemark;
 
+    /** 退款重试次数 */
+    private Integer retryCount;
+
+    /** 下次重试时间 */
+    private LocalDateTime nextRetryTime;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
