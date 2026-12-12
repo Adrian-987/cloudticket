@@ -402,16 +402,22 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             log.info("订单支付成功 orderNo={} payAmount={} tickets={}",
                     orderNo, order.getPayAmount(), items.size());
         }
+        // 取演出名（消息自包含，通知/播报消费者不必再查库）
+        ShowInfo payShow = showInfoMapper.selectById(order.getShowId());
+        String showTitle = payShow != null ? payShow.getTitle() : "未知演出";
+
         localMessageService.sendMessage(
                 orderNo + ":PAY_SUCCESS",                                  // biz_no：唯一
                 "cloudticket-order:PAY_SUCCESS",                           // topic:tag
-                Map.of(
-                        "orderNo",    orderNo,
-                        "userId",     order.getUserId(),
-                        "merchantId", order.getMerchantId(),
-                        "showId",     order.getShowId(),
-                        "payAmount",  order.getPayAmount(),
-                        "payTime",    LocalDateTime.now().toString()));
+                PaySuccessMessage.builder()
+                        .orderNo(orderNo)
+                        .userId(order.getUserId())
+                        .merchantId(order.getMerchantId())
+                        .showId(order.getShowId())
+                        .showTitle(showTitle)
+                        .payAmount(order.getPayAmount())
+                        .payTime(LocalDateTime.now().toString())
+                        .build());
 
     }
 
