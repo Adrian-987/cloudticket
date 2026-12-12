@@ -18,6 +18,7 @@ import com.cloudticket.pojo.entity.*;
 import com.cloudticket.pojo.enums.*;
 import com.cloudticket.pojo.vo.*;
 import com.cloudticket.rocketmq.MqProducer;
+import com.cloudticket.service.LocalMessageService;
 import com.cloudticket.service.OrderService;
 import com.cloudticket.service.StockService;
 import lombok.extern.slf4j.Slf4j;
@@ -85,6 +86,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
 
     @Autowired
     RedisTemplate redisTemplate;
+
+    @Autowired
+    LocalMessageService localMessageService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -398,6 +402,16 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             log.info("订单支付成功 orderNo={} payAmount={} tickets={}",
                     orderNo, order.getPayAmount(), items.size());
         }
+        localMessageService.sendMessage(
+                orderNo + ":PAY_SUCCESS",                                  // biz_no：唯一
+                "cloudticket-order:PAY_SUCCESS",                           // topic:tag
+                Map.of(
+                        "orderNo",    orderNo,
+                        "userId",     order.getUserId(),
+                        "merchantId", order.getMerchantId(),
+                        "showId",     order.getShowId(),
+                        "payAmount",  order.getPayAmount(),
+                        "payTime",    LocalDateTime.now().toString()));
 
     }
 
