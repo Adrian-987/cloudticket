@@ -8,7 +8,7 @@ import com.cloudticket.pojo.entity.SessionCategoryStock;
 import com.cloudticket.pojo.vo.CategoryUserCountVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -26,13 +26,13 @@ public class SessionStockLoader {
     OrderItemMapper orderItemMapper;
 
     @Autowired
-    RedisTemplate redisTemplate;
+    StringRedisTemplate stringRedisTemplate;
 
     /** 把某场次的库存从 DB 装载到 Redis（开售前/手动触发） */
     public void loadSessionStock(Long sessionId) {
         String key1 = CacheKey.STOCK_REAL + sessionId;
         String key2=CacheKey.STOCK_MEMBER+sessionId;
-        if (redisTemplate.hasKey(key1)&&redisTemplate.hasKey(key2)) {
+        if (stringRedisTemplate.hasKey(key1)&&stringRedisTemplate.hasKey(key2)) {
             log.info("库存已装载，跳过 sessionId={}", sessionId);
             return;                       // ← 防重复装载（关键）
         }
@@ -42,9 +42,9 @@ public class SessionStockLoader {
         for (SessionCategoryStock s : list) {
             int real = s.getStock() - s.getSoldCount();              // 公开池余量
             int member = s.getMemberStock() - s.getSoldMemberCount(); // 会员池余量
-            redisTemplate.opsForHash().put(key1,
+            stringRedisTemplate.opsForHash().put(key1,
                     String.valueOf(s.getCategoryId()), String.valueOf(real));
-            redisTemplate.opsForHash().put(key2,
+            stringRedisTemplate.opsForHash().put(key2,
                     String.valueOf(s.getCategoryId()), String.valueOf(member));
         }
         // 历史限购装载（field = "票档:用户"，与 Lua 的 limitField 格式一致）
@@ -54,7 +54,7 @@ public class SessionStockLoader {
             for (CategoryUserCountVO h : history) {
                 limitMap.put(h.getCategoryId() + ":" + h.getUserId(), String.valueOf(h.getCnt()));
             }
-            redisTemplate.opsForHash().putAll(CacheKey.LIMIT + sessionId, limitMap);
+            stringRedisTemplate.opsForHash().putAll(CacheKey.LIMIT + sessionId, limitMap);
         }
         log.info("库存装载完成 sessionId={} 票档数={} 历史限购记录={}",
                 sessionId, list.size(), history.size());
@@ -62,7 +62,7 @@ public class SessionStockLoader {
 
     public void clearSessionStock(Long sessionId) {
         try {
-            redisTemplate.delete(List.of(
+            stringRedisTemplate.delete(List.of(
                     CacheKey.STOCK_MEMBER + sessionId,
                     CacheKey.STOCK_REAL + sessionId,
                     CacheKey.IDCARD + sessionId,
