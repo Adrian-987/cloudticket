@@ -24,6 +24,10 @@ spring:
   threads:
     virtual:
       enabled: true
+  task:
+    scheduling:
+      pool:
+        size: 5
 
 # 日志配置已迁移到 logback-spring.xml（含 AsyncAppender 异步写）
 
