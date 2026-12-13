@@ -1,6 +1,7 @@
 package com.cloudticket.service.impl;
 
 import cn.hutool.crypto.digest.DigestUtil;
+import cn.hutool.core.util.DesensitizedUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.alibaba.fastjson.JSON;
@@ -406,6 +407,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         ShowInfo payShow = showInfoMapper.selectById(order.getShowId());
         String showTitle = payShow != null ? payShow.getTitle() : "未知演出";
 
+        // 取用户手机号并脱敏（播报用；消息里不出现完整号码）
+        User payUser = userMapper.selectById(order.getUserId());
+        String userPhone = (payUser != null && payUser.getPhone() != null)
+                ? DesensitizedUtil.mobilePhone(payUser.getPhone())
+                : "匿名用户";
+
         localMessageService.sendMessage(
                 orderNo + ":PAY_SUCCESS",                                  // biz_no：唯一
                 "cloudticket-order:PAY_SUCCESS",                           // topic:tag
@@ -415,6 +422,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                         .merchantId(order.getMerchantId())
                         .showId(order.getShowId())
                         .showTitle(showTitle)
+                        .userPhone(userPhone)
                         .payAmount(order.getPayAmount())
                         .payTime(LocalDateTime.now().toString())
                         .build());

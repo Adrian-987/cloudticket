@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>商户来单测试</title>
+    <style>
+        body { font-family: -apple-system, "Microsoft YaHei", sans-serif; background: #0f172a; color: #e2e8f0; padding: 24px; }
+        h2 { color: #f59e0b; font-size: 18px; }
+        #status { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+        #out { font-size: 28px; font-weight: 700; color: #fbbf24; padding: 16px; background: #1e293b; border-radius: 8px; }
+        #log div { padding: 6px 10px; margin-top: 6px; background: #1e293b; border-left: 3px solid #f59e0b; border-radius: 4px; font-size: 13px; color: #cbd5e1; }
+    </style>
+</head>
+<body>
+<h2>商户来单（/ws/merchant/order）</h2>
+<div id="status">连接中…</div>
+<div id="out">等待来单…</div>
+<div id="log"></div>
+
+<script>
+    const statusEl = document.getElementById('status');
+    const outEl = document.getElementById('out');
+    const logEl = document.getElementById('log');
+
+    // 商户 token：从登录接口拿，或直接粘贴
+    const token = prompt('粘贴商户 token（merchant 登录返回的 data.token）');
+    if (!token) { statusEl.textContent = '未提供 token'; }
+
+    const ws = new WebSocket('ws://localhost:8080/ws/merchant/order?token=' + encodeURIComponent(token));
+
+    ws.onopen = () => { statusEl.textContent = '已连接（等待 10 秒聚合推送）'; statusEl.style.color = '#4ade80'; };
+    ws.onclose = () => { statusEl.textContent = '连接已断开（token 无效或服务已停）'; statusEl.style.color = '#f87171'; };
+    ws.onerror = () => { statusEl.textContent = '连接出错（检查 token）'; statusEl.style.color = '#f87171'; };
+    ws.onmessage = e => {
+        outEl.textContent = e.data;
+        const div = document.createElement('div');
+        div.textContent = new Date().toLocaleTimeString() + '  ' + e.data;
+        logEl.prepend(div);
+        while (logEl.children.length > 30) logEl.lastChild.remove();
+    };
+</script>
+</body>
+</html>
