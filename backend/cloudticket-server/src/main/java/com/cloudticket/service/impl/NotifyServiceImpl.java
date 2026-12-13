@@ -12,12 +12,14 @@ import com.cloudticket.pojo.entity.Notify;
 import com.cloudticket.pojo.enums.NotifyType;
 import com.cloudticket.pojo.vo.NotifyVO;
 import com.cloudticket.service.NotifyService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+@Slf4j
 @Service
 public class NotifyServiceImpl extends ServiceImpl<NotifyMapper, Notify>implements NotifyService {
 

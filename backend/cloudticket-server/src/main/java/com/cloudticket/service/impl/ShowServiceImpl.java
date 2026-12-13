@@ -2,7 +2,9 @@ package com.cloudticket.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudticket.annotation.Audit;
@@ -13,6 +15,7 @@ import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.PageResult;
 import com.cloudticket.mapper.AuditLogMapper;
+import com.cloudticket.mapper.RemindMapper;
 import com.cloudticket.mapper.SessionMapper;
 import com.cloudticket.mapper.ShowInfoMapper;
 import com.cloudticket.mapper.StockMapper;
@@ -34,6 +37,7 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.endpoint.Show;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +60,9 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
 
     @Autowired
     ShowInfoMapper showInfoMapper;
+
+    @Autowired
+    RemindMapper remindMapper;
 
     @Autowired
     RedisTemplate<String, Object> redisTemplate;
@@ -414,6 +421,61 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
             } catch (Exception ignored) {
             }
         }
+    }
+
+    @Override
+    public LocalDateTime remind(Long showId) {
+        ShowInfo show = getById(showId);
+        if (show==null){
+            throw new BaseException("该演出不存在");
+        }
+        if(show.getStatus()!=ShowStatus.APPROVED.getCode()){
+            throw new BaseException("该演出不为待开售状态");
+        }
+        // 只取【尚未开售】的场次（多场次演出可能部分已开售，不能用全量 MIN）
+        List<ShowSession> list = sessionMapper.selectList(new LambdaQueryWrapper<ShowSession>()
+                .eq(ShowSession::getShowId, showId)
+                .gt(ShowSession::getSaleStartTime, LocalDateTime.now())
+                .orderByAsc(ShowSession::getSaleStartTime)
+                .last("LIMIT 1"));
+        if (list.isEmpty()) {
+            throw new BaseException("该演出暂无场次");
+        }
+        LocalDateTime saleStart = list.get(0).getSaleStartTime();
+        LocalDateTime remindTime=saleStart.minusMinutes(5);
+        if (LocalDateTime.now().isAfter(remindTime)){
+            throw new BaseException("该演出即将/已经开售，无需预约");
+        }
+        Long userId=BaseContext.getCurrentId();
+        // 唯一键含可空的 session_id，MySQL 对 NULL 不去重 → 这里显式查重（演出级预约）
+        Long exists = remindMapper.selectCount(new LambdaQueryWrapper<Remind>()
+                .eq(Remind::getUserId, userId)
+                .eq(Remind::getShowId, showId));
+        if (exists != null && exists > 0) {
+            throw new BaseException("您已预约过该演出");
+        }
+        try {
+            remindMapper.insert(Remind.builder()
+                    .userId(userId).showId(showId)
+                    .remindTime(remindTime).status(0)
+                    .build());
+        } catch (DuplicateKeyException e) {
+            throw new BaseException("您已预约过该演出");
+        }
+        return remindTime;
+    }
+
+    @Override
+    public Boolean cancelRemind(Long showId) {
+        Long userId = BaseContext.getCurrentId();
+        // 取消预约采用物理删除：删掉本人该演出的预约记录
+        int rows = remindMapper.delete(new LambdaQueryWrapper<Remind>()
+                .eq(Remind::getShowId, showId)
+                .eq(Remind::getUserId, userId));
+        if (rows == 0) {
+            throw new BaseException("您未预约该演出");
+        }
+        return true;
     }
 
     @Override

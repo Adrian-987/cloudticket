@@ -10,6 +10,7 @@ import com.cloudticket.pojo.entity.ShowInfo;
 import com.cloudticket.pojo.vo.*;
 import jakarta.validation.Valid;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ShowService extends IService<ShowInfo> {
@@ -42,4 +43,8 @@ public interface ShowService extends IService<ShowInfo> {
     SessionStockVO showUserStock(Long sessionId);
 
     List<UserShowVO> showHot();
+
+    LocalDateTime remind(Long showId);
+
+    Boolean cancelRemind(Long showId);
 }

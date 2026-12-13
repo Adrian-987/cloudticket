@@ -6,11 +6,9 @@ import com.cloudticket.pojo.dto.UserShowPageQuery;
 import com.cloudticket.pojo.vo.*;
 import com.cloudticket.service.ShowService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -49,5 +47,17 @@ public class UserShowController {
     public Result<List<UserShowVO>> showHot(){
         List<UserShowVO> showHotVO=showService.showHot();
         return Result.success(showHotVO);
+    }
+
+    @PostMapping("/remind/{showId}")
+    public Result<LocalDateTime> remind(@PathVariable Long showId){
+        LocalDateTime time=showService.remind(showId);
+        return Result.success(time);
+    }
+
+    // Controller：
+    @DeleteMapping("/remind/{showId}")
+    public Result<Boolean> cancelRemind(@PathVariable Long showId) {
+        return Result.success(showService.cancelRemind(showId));
     }
 }
