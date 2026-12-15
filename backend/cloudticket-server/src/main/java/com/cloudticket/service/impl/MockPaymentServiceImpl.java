@@ -8,14 +8,17 @@ import com.cloudticket.pojo.enums.OrderStatus;
 import com.cloudticket.pojo.vo.PayCreateVO;
 import com.cloudticket.service.OrderService;
 import com.cloudticket.service.PaymentService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Map;
 
 @Service
+@Slf4j
 @ConditionalOnProperty(name = "ck.pay.provider", havingValue = "mock", matchIfMissing = true)
 public class MockPaymentServiceImpl implements PaymentService {
 
@@ -58,5 +61,11 @@ public class MockPaymentServiceImpl implements PaymentService {
                 "total_amount", order.getPayAmount().toPlainString());
         orderService.processPaySuccess(orderNo, "MOCK_" + orderNo, order.getPayAmount(), notify);
         return SUCCESS;
+    }
+
+    @Override
+    public void refund(String orderNo, String refundNo, BigDecimal amount, String reason) {
+        log.info("[MOCK] 退款成功 orderNo={} refundNo={} amount={} reason={}",
+                orderNo, refundNo, amount, reason);
     }
 }

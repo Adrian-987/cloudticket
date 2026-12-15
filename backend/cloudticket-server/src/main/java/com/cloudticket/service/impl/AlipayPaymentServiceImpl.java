@@ -4,7 +4,10 @@ import com.alibaba.fastjson.JSONObject;
 import com.alipay.api.AlipayApiException;
 import com.alipay.api.AlipayClient;
 import com.alipay.api.internal.util.AlipaySignature;
+import com.alipay.api.request.AlipayAcquireRefundRequest;
 import com.alipay.api.request.AlipayTradePagePayRequest;
+import com.alipay.api.request.AlipayTradeRefundRequest;
+import com.alipay.api.response.AlipayTradeRefundResponse;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
@@ -32,6 +35,7 @@ public class AlipayPaymentServiceImpl implements PaymentService {
     private static final String SUCCESS="success";
     private static final String TRADE_STATUS_SUCCESS="TRADE_SUCCESS";
     private static final String TRADE_STATUS_FINISHED="TRADE_FINISHED";
+    private static final String REFUND_CODE="10000";
 
     @Autowired
     OrderService orderService;
@@ -107,6 +111,29 @@ public class AlipayPaymentServiceImpl implements PaymentService {
         } catch (AlipayApiException e) {
             log.error("支付宝回调处理异常",e);
             return FAILURE;
+        }
+    }
+
+    @Override
+    public void refund(String orderNo, String refundNo, BigDecimal amount, String reason) {
+        AlipayTradeRefundRequest request=new AlipayTradeRefundRequest();
+        JSONObject biz=new JSONObject();
+        biz.put("out_trade_no", orderNo);                    // 原支付订单号
+        biz.put("refund_amount", amount.toPlainString());    // ★ 实退金额（不是订单总额）
+        biz.put("out_request_no", refundNo);                 // ★ 幂等键
+        biz.put("refund_reason", reason);
+        request.setBizContent(biz.toJSONString());
+        try {
+            AlipayTradeRefundResponse response = alipayClient.execute(request);
+
+            if (!REFUND_CODE.equals(response.getCode())){
+                log.error("支付宝退款失败 orderNo={} refundNo={} code={} subCode={} subMsg={}",
+                        orderNo, refundNo, response.getCode(), response.getSubCode(), response.getSubMsg());
+                throw new BaseException("支付宝退款失败：" + response.getSubMsg());
+            }
+            log.info("支付宝退款成功 orderNo={} refundNo={} amount={}", orderNo, refundNo, amount);
+        } catch (AlipayApiException e) {
+            throw new BaseException("支付宝系统异常"+e.getMessage());
         }
     }
 }

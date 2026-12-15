@@ -10,7 +10,7 @@ public class AlipayConfig {
 
     @Bean
     public AlipayClient alipayClient(AlipayProperties props) {
-        return new DefaultAlipayClient(
+        DefaultAlipayClient client = new DefaultAlipayClient(
                 props.getGateway(),        // 沙箱网关
                 props.getAppId(),          // APPID
                 props.getAppPrivateKey(),  // 你的私钥（签名用）
@@ -19,6 +19,10 @@ public class AlipayConfig {
                 props.getAlipayPublicKey(),// 支付宝公钥（验回调）
                 "RSA2"                     // 签名类型
         );
+        client.setConnectTimeout(3000);   // 连接 3 秒
+        client.setReadTimeout(5000);      // 读 5 秒（支付宝最慢也就几秒）
+
+        return client;
     }
 
 
