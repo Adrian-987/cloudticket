@@ -715,9 +715,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         List<CategoryCountVO> list=orderItemMapper.selectCount1(id);
         for (CategoryCountVO categoryCountVO:list){
             // 按票来源池回补：1公开池 → cancelCount；2会员池 → cancelMemberCount
-            int row = (categoryCountVO.getPool() != null && categoryCountVO.getPool() == 2)
-                    ? stockMapper.cancelMemberCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt())
-                    : stockMapper.cancelCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt());
+            int row=0;
+            if (categoryCountVO.getPool() != null && categoryCountVO.getPool() == 2){
+                row=stockMapper.cancelMemberCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt());
+            }else {
+                row=stockMapper.cancelCount(sessionId, categoryCountVO.getCategoryId(), categoryCountVO.getCnt());
+            }
             if (row == 0) {
                 log.warn("库存回补失败 orderNo={} sessionId={} categoryId={} pool={} cnt={}",
                         orderNo, sessionId, categoryCountVO.getCategoryId(),

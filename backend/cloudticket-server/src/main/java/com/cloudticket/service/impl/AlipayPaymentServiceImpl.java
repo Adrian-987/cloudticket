@@ -8,16 +8,21 @@ import com.alipay.api.request.AlipayAcquireRefundRequest;
 import com.alipay.api.request.AlipayTradePagePayRequest;
 import com.alipay.api.request.AlipayTradeRefundRequest;
 import com.alipay.api.response.AlipayTradeRefundResponse;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.config.AlipayProperties;
 import com.cloudticket.pojo.entity.Orders;
+import com.cloudticket.pojo.entity.Refund;
 import com.cloudticket.pojo.enums.OrderStatus;
+import com.cloudticket.pojo.enums.RefundStatus;
 import com.cloudticket.pojo.vo.PayCreateVO;
 import com.cloudticket.service.OrderService;
 import com.cloudticket.service.PaymentService;
+import com.cloudticket.service.RefundService;
 import lombok.extern.slf4j.Slf4j;
+import org.checkerframework.checker.units.qual.A;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -36,6 +41,7 @@ public class AlipayPaymentServiceImpl implements PaymentService {
     private static final String TRADE_STATUS_SUCCESS="TRADE_SUCCESS";
     private static final String TRADE_STATUS_FINISHED="TRADE_FINISHED";
     private static final String REFUND_CODE="10000";
+
 
     @Autowired
     OrderService orderService;
@@ -115,9 +121,14 @@ public class AlipayPaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public void refund(String orderNo, String refundNo, BigDecimal amount, String reason) {
+    public void refund(Orders orders, Refund refund, BigDecimal amount, String reason) {
+
+        String orderNo = orders.getOrderNo();
+        String refundNo = refund.getRefundNo();
+
         AlipayTradeRefundRequest request=new AlipayTradeRefundRequest();
         JSONObject biz=new JSONObject();
+
         biz.put("out_trade_no", orderNo);                    // 原支付订单号
         biz.put("refund_amount", amount.toPlainString());    // ★ 实退金额（不是订单总额）
         biz.put("out_request_no", refundNo);                 // ★ 幂等键
@@ -125,15 +136,21 @@ public class AlipayPaymentServiceImpl implements PaymentService {
         request.setBizContent(biz.toJSONString());
         try {
             AlipayTradeRefundResponse response = alipayClient.execute(request);
-
             if (!REFUND_CODE.equals(response.getCode())){
                 log.error("支付宝退款失败 orderNo={} refundNo={} code={} subCode={} subMsg={}",
                         orderNo, refundNo, response.getCode(), response.getSubCode(), response.getSubMsg());
                 throw new BaseException("支付宝退款失败：" + response.getSubMsg());
             }
             log.info("支付宝退款成功 orderNo={} refundNo={} amount={}", orderNo, refundNo, amount);
+
         } catch (AlipayApiException e) {
+
             throw new BaseException("支付宝系统异常"+e.getMessage());
         }
+
+
     }
+
+
+
 }

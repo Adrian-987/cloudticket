@@ -23,8 +23,6 @@ import java.util.List;
 @Service
 public class NotifyServiceImpl extends ServiceImpl<NotifyMapper, Notify>implements NotifyService {
 
-    @Autowired
-    NotifyMapper notifyMapper;
 
     @Override
     public CursorPageResult<NotifyVO> notifyPage(NotifyPageQuery query) {

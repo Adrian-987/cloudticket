@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.pojo.entity.Orders;
+import com.cloudticket.pojo.entity.Refund;
 import com.cloudticket.pojo.enums.OrderStatus;
 import com.cloudticket.pojo.vo.PayCreateVO;
 import com.cloudticket.service.OrderService;
@@ -64,8 +65,8 @@ public class MockPaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public void refund(String orderNo, String refundNo, BigDecimal amount, String reason) {
+    public void refund(Orders orders, Refund refund, BigDecimal amount, String reason) {
         log.info("[MOCK] 退款成功 orderNo={} refundNo={} amount={} reason={}",
-                orderNo, refundNo, amount, reason);
+                orders.getOrderNo(), refund.getRefundNo(), amount, reason);
     }
 }

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cloudticket.mapper.RefundMapper">
+
+
+    <select id="userPage" resultType="com.cloudticket.pojo.vo.UserRefundVO">
+        SELECT r.id, r.refund_no, r.amount AS refund_amount, r.status, r.reason, r.audit_remark, r.create_time,
+        o.order_no, o.pay_amount,
+        s.session_time, sh.title AS show_title
+        FROM refund r
+        JOIN orders o     ON o.id = r.order_id
+        LEFT JOIN show_session s ON s.id = o.session_id
+        LEFT JOIN show_info sh   ON sh.id = o.show_id
+        WHERE o.user_id = #{userId}
+
+            <if test="status!=null">
+                AND   r.status  = #{status}
+            </if>
+        <if test="cursor != null">
+            AND r.id &lt; #{cursor}
+        </if>            -- 游标
+        ORDER BY r.id DESC
+        LIMIT #{limit}
+    </select>
+    <select id="merchantPage" resultType="com.cloudticket.pojo.vo.MerchantRefundVO">
+        SELECT r.id, r.refund_no, r.amount AS refund_amount, r.status, r.reason, r.create_time,
+        o.order_no, o.pay_amount,
+        s.session_time, sh.title AS show_title,
+        u.phone AS user_phone, u.vip_level AS is_vip,
+        (SELECT COUNT(*) FROM ticket t WHERE t.order_id = o.id) AS ticket_count
+        FROM refund r
+        JOIN orders o     ON o.id = r.order_id
+        LEFT JOIN user u  ON u.id = o.user_id
+        LEFT JOIN show_session s ON s.id = o.session_id
+        LEFT JOIN show_info sh   ON sh.id = o.show_id
+        WHERE o.merchant_id = #{merchantId}   -- ★ 商户隔离在这里
+        <if test="status!=null">
+            and r.status=#{status}
+        </if>
+        <if test="showId!=null">
+            and sh.id=#{showId}
+        </if>
+        <if test="isVip!=null">
+            and u.vip_level=#{isVip}
+        </if>
+        <if test="cursor != null">
+            AND r.id &lt; #{cursor}
+        </if>
+        ORDER BY r.id DESC
+        LIMIT #{limit}
+
+    </select>
+</mapper>

@@ -20,6 +20,9 @@ public class MerchantRefundPageQuery {
     /** 演出筛选 */
     private Long showId;
 
+    /** 是否会员筛选：0 普通 / 1 会员（不传为全部） */
+    private Integer isVip;
+
     /** 游标：上一页最后一条 id（首页不传） */
     private Long cursor;
 
