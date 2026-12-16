@@ -189,24 +189,15 @@ public class RefundServiceImpl extends ServiceImpl<RefundMapper, Refund>  implem
         if (o == 0) {
             throw new BaseException("订单状态已变化");
         }
-        try {
-            paymentService.refund(order, refund, refund.getAmount(), refund.getReason());
-        } catch (Exception e) {
-            markRetry(refund);                                    // ★ 支付宝任何失败都在这里记
-            throw new BaseException("退款失败，已进入重试：" + e.getMessage());
-        }
-        try {
-            refundSettlementService.settleSuccess(refund,order);
-        } catch (Exception e) {
-            markRetry(refund);
-            throw new BaseException("支付宝退款成功,写库失败"+e.getMessage());
-        }
+        doRefund(order, refund);
         return RefundAuditVO.builder()
                 .refundNo(refund.getRefundNo())
                 .status(RefundStatus.REFUNDED.getCode())
                 .statusDesc(RefundStatus.REFUNDED.getDesc())
                 .build();
     }
+
+
 
 
     @Override
@@ -247,6 +238,23 @@ public class RefundServiceImpl extends ServiceImpl<RefundMapper, Refund>  implem
                 .set(giveUp, Refund::getStatus, RefundStatus.REFUND_FAILED.getCode()));
         log.error("退款失败 refundNo={} retry={} giveUp={}", refund.getRefundNo(), next, giveUp);
     }
+
+
+    public void doRefund(Orders order, Refund refund) {
+        try {
+            paymentService.refund(order, refund, refund.getAmount(), refund.getReason());
+        } catch (Exception e) {
+            markRetry(refund);                                    // ★ 支付宝任何失败都在这里记
+            throw new BaseException("退款失败，已进入重试：" + e.getMessage());
+        }
+        try {
+            refundSettlementService.settleSuccess(refund, order);
+        } catch (Exception e) {
+            markRetry(refund);
+            throw new BaseException("支付宝退款成功,写库失败"+e.getMessage());
+        }
+    }
+
 
     public CursorPageResult<UserRefundVO> userRefundPage(UserRefundPageQuery userRefundPageQuery) {
         Long userId=BaseContext.getCurrentId();

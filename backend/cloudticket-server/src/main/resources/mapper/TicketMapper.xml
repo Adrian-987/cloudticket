@@ -41,7 +41,8 @@
         ss.session_name AS sessionName,
         si.merchant_id AS merchantId,
         si.title AS showTitle,
-        tc.name AS categoryName
+        tc.name AS categoryName,
+        t.order_id AS orderId
         FROM ticket t
         JOIN show_session ss ON ss.id = t.session_id
         JOIN show_info    si ON si.id = ss.show_id

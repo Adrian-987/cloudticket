@@ -1,5 +1,6 @@
 package com.cloudticket.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import cn.hutool.core.util.StrUtil;
@@ -10,11 +11,14 @@ import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.PageResult;
 import com.cloudticket.common.util.TicketCodeUtil;
 import com.cloudticket.config.TicketCodeProperties;
+import com.cloudticket.mapper.RefundMapper;
 import com.cloudticket.mapper.TicketMapper;
 import com.cloudticket.pojo.dto.TicketCheckDTO;
 import com.cloudticket.pojo.dto.MerchantTicketPageQuery;
 import com.cloudticket.pojo.dto.UserTicketPageQuery;
+import com.cloudticket.pojo.entity.Refund;
 import com.cloudticket.pojo.entity.Ticket;
+import com.cloudticket.pojo.enums.RefundStatus;
 import com.cloudticket.pojo.enums.StockPool;
 import com.cloudticket.pojo.enums.TicketStatus;
 import com.cloudticket.pojo.vo.*;
@@ -35,6 +39,9 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
 
     @Autowired
     TicketCodeProperties ticketCodeProperties;
+
+    @Autowired
+    RefundMapper refundMapper;
 
     @Override
     public PageResult<UserTicketPageVO> ticketUserPage(UserTicketPageQuery userTicketPageQuery) {
@@ -89,6 +96,15 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         }
         if (status != TicketStatus.VALID.getCode()) {
             throw new BaseException("该票状态不可核销");
+        }
+        Long count = refundMapper.selectCount(Wrappers.lambdaQuery(Refund.class)
+                .eq(Refund::getOrderId, checkinResultBO.getOrderId())
+                .in(Refund::getStatus,
+                        RefundStatus.WAIT_AUDIT.getCode(),
+                        RefundStatus.REFUNDING.getCode(),
+                        RefundStatus.REFUND_FAILED.getCode()));
+        if (count>0){
+            throw new BaseException("当前订单处于退款中,不可核销");
         }
         LocalDateTime now = LocalDateTime.now();
         Boolean ok =lambdaUpdate().set(Ticket::getCheckTime,now)

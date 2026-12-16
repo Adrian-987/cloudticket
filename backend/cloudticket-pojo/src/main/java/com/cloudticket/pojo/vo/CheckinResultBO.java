@@ -25,4 +25,5 @@ public class CheckinResultBO {
     private String sessionName;
     private String categoryName;
     private String attendeeName;
+    private Long orderId;
 }
