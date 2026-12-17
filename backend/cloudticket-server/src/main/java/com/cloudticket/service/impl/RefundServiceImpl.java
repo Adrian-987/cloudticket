@@ -35,7 +35,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -217,7 +216,7 @@ public class RefundServiceImpl extends ServiceImpl<RefundMapper, Refund>  implem
             String phone = vo.getUserPhone();
             vo.setUserPhone(phone != null ? DesensitizedUtil.mobilePhone(phone) : null);
             // 状态描述 + 手续费（= 实付 - 实退）
-            vo.setStatusDesc(RefundStatus.fromCode(vo.getStatus()).getDesc());
+            vo.setStatusDesc(RefundStatus.of(vo.getStatus()).getDesc());
             if (vo.getPayAmount() != null && vo.getRefundAmount() != null) {
                 vo.setFee(vo.getPayAmount().subtract(vo.getRefundAmount()));
             }
@@ -268,7 +267,7 @@ public class RefundServiceImpl extends ServiceImpl<RefundMapper, Refund>  implem
             nextCursor=String.valueOf(list.get(limit-1).getId());
         }
         list = list.stream().peek(vo -> {
-            vo.setStatusDesc(RefundStatus.fromCode(vo.getStatus()).getDesc());
+            vo.setStatusDesc(RefundStatus.of(vo.getStatus()).getDesc());
             if (vo.getPayAmount() != null && vo.getRefundAmount() != null) {
                 vo.setFee(vo.getPayAmount().subtract(vo.getRefundAmount()));
             }

@@ -19,7 +19,7 @@ public enum RefundStatus {
     private final int code;
     private final String desc;
 
-    public static RefundStatus fromCode(Integer code) {
+    public static RefundStatus of(Integer code) {
         if (code == null) {
             return WAIT_AUDIT;
         }
