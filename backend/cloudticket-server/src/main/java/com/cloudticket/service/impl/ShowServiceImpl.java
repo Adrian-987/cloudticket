@@ -2,6 +2,8 @@ package com.cloudticket.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
+import com.alibaba.excel.EasyExcel;
+import com.alibaba.excel.read.listener.PageReadListener;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -14,12 +16,7 @@ import com.cloudticket.common.constant.CacheKey;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.PageResult;
-import com.cloudticket.mapper.AuditLogMapper;
-import com.cloudticket.mapper.RemindMapper;
-import com.cloudticket.mapper.SessionMapper;
-import com.cloudticket.mapper.ShowInfoMapper;
-import com.cloudticket.mapper.StockMapper;
-import com.cloudticket.mapper.TicketCategoryMapper;
+import com.cloudticket.mapper.*;
 import com.cloudticket.pojo.dto.*;
 import com.cloudticket.pojo.entity.*;
 import com.cloudticket.pojo.enums.SessionStatus;
@@ -41,7 +38,10 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -85,6 +85,10 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
 
     @Autowired
     AuditLogMapper auditLogMapper;
+
+    @Autowired
+    VenueMapper venueMapper;
+
 
     @Autowired
     VenueService venueService;
@@ -479,6 +483,58 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
     }
 
     @Override
+    public ShowImportResultVO showImport(MultipartFile file) {
+        //从文件通过流式传到list
+        List<ShowImportRow> list;
+        Long merchantId=BaseContext.getCurrentId();
+        try (InputStream in=file.getInputStream()){
+            list = EasyExcel.read(in, ShowImportRow.class, null)
+                    .sheet()
+                    .doReadSync();
+        } catch (IOException e) {
+            throw new BaseException("excel解释失败"+e.getMessage());
+        }
+        //得到venue和category的id
+        // ② 预加载映射（一次查全，别每行查库）
+        Map<String, Long> venueMap = venueMapper.selectList(null).stream()
+                .collect(Collectors.toMap(Venue::getName, Venue::getId, (a, b) -> a));
+        Map<String, Integer> categoryMap = Arrays.stream(ShowCategory.values())
+                .collect(Collectors.toMap(ShowCategory::getLabel, ShowCategory::getCode));
+        //数据校验,加入错误list和show的list集合
+        List<ShowInfo> showList = new ArrayList<>();
+        List<ShowImportErrorVO> errors = new ArrayList<>();
+        for (int i=0;i<list.size();i++){
+            ShowImportRow r=list.get(i);
+            int rowNo=i+2;
+            String error=checkShowRow(r,venueMap,categoryMap);
+            if (error!=null){
+                errors.add(new ShowImportErrorVO(rowNo,error));
+                continue;
+            }
+            showList.add(ShowInfo.builder()
+                    .merchantId(merchantId)
+                    .title(r.getTitle().trim())
+                    .category(categoryMap.get(r.getCategory().trim()))
+                    .venueId(venueMap.get(r.getVenueName().trim()))
+                    .detail(r.getDetail())
+                    .guide(r.getGuide())
+                    .status(ShowStatus.DRAFT.getCode())    // 草稿
+                    .totalStock(0).soldCount(0)
+                    .build());
+        }
+        // ④ 批量 insert,导入数据库
+        for (int i = 0; i < showList.size(); i += 500) {
+            saveBatch(showList.subList(i, Math.min(i + 500, showList.size())));
+        }
+
+        return ShowImportResultVO.builder()
+                .successCount(showList.size())
+                .failCount(errors.size())
+                .errors(errors)
+                .build();
+    }
+
+    @Override
     public UserShowDetailVO showUserDetail(Long id) {
         String key=CacheKey.SHOW_HOT+LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
         try {
@@ -765,4 +821,23 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
         }
     }
 
+    private String checkShowRow(ShowImportRow r, Map<String, Long> venueMap, Map<String, Integer> categoryMap) {
+        if (r.getTitle() == null || r.getTitle().isBlank()) {
+            return "演出名称不能为空";
+        }
+        if (r.getTitle().trim().length() > 128){
+            return "演出名称超过 128 字";
+        }
+        if (r.getCategory() == null || !categoryMap.containsKey(r.getCategory().trim())){
+            return "分类不存在：" + r.getCategory() + "（可选：演唱会/话剧/音乐会/脱口秀/音乐节/其他）";
+        }
+        if (r.getVenueName() == null || !venueMap.containsKey(r.getVenueName().trim())){
+            return "场馆不存在：" + r.getVenueName();
+        }
+
+        if (r.getGuide() != null && r.getGuide().length() > 1024){
+            return "观演须知超过 1024 字";
+        }
+        return null;
+    }
 }

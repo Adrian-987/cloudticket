@@ -9,6 +9,7 @@ import com.cloudticket.pojo.dto.UserShowPageQuery;
 import com.cloudticket.pojo.entity.ShowInfo;
 import com.cloudticket.pojo.vo.*;
 import jakarta.validation.Valid;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -47,4 +48,6 @@ public interface ShowService extends IService<ShowInfo> {
     LocalDateTime remind(Long showId);
 
     Boolean cancelRemind(Long showId);
+
+    ShowImportResultVO showImport(MultipartFile file);
 }

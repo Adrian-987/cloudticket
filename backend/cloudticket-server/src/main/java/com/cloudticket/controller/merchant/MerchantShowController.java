@@ -7,10 +7,12 @@ import com.cloudticket.pojo.dto.ShowPageQuery;
 import com.cloudticket.pojo.vo.IdVO;
 import com.cloudticket.pojo.vo.MerchantShowDetailVO;
 import com.cloudticket.pojo.vo.MerchantShowVO;
+import com.cloudticket.pojo.vo.ShowImportResultVO;
 import com.cloudticket.service.ShowService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RequestMapping("/merchant")
 @RestController
@@ -53,5 +55,10 @@ public class MerchantShowController {
     public Result showOffSale(@PathVariable Long id){
         showService.showOffSale(id);
         return Result.success();
+    }
+
+    @PostMapping("/shows/import")
+    public Result<ShowImportResultVO> importShows(@RequestParam("file") MultipartFile file) {
+        return Result.success(showService.showImport(file));
     }
 }
