@@ -37,4 +37,6 @@ public interface OrderMapper extends BaseMapper<Orders> {
 
     /** 平台端 VIP 订单分页（返回 IPage，否则 MP 只填 total、rows 为空） */
     IPage<AdminVipOrderVO> selectAdminVip(Page<AdminVipOrderVO> page, @Param("q") OrderVipPageQuery q);
+
+    List<MerchantOrderExportVO> selectMerchantOrderExport(Long merchantId, MerchantOrderPageQuery q);
 }

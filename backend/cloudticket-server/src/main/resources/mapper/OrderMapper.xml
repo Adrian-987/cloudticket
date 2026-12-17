@@ -129,5 +129,21 @@
         ORDER BY o.id DESC
 
     </select>
+    <select id="selectMerchantOrderExport" resultType="com.cloudticket.pojo.vo.MerchantOrderExportVO">
+        SELECT o.order_no    AS orderNo,
+        si.title      AS showTitle,
+        o.pay_amount  AS payAmount,
+        o.status      AS status,
+        o.pay_time    AS payTime,
+        o.create_time AS createTime
+        FROM orders o
+        LEFT JOIN show_info si ON si.id = o.show_id
+        WHERE o.merchant_id = #{merchantId}
+        <if test="q.status != null">  AND o.status = #{q.status} </if>
+        <if test="q.showId != null">  AND o.show_id = #{q.showId} </if>
+        <if test="q.orderNo != null and q.orderNo != ''"> AND o.order_no = #{q.orderNo} </if>
+        ORDER BY o.id DESC
+        LIMIT 50000
+    </select>
 
 </mapper>

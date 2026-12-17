@@ -2,6 +2,7 @@ package com.cloudticket.service.impl;
 
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.core.util.DesensitizedUtil;
+import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.alibaba.fastjson.JSON;
@@ -22,6 +23,7 @@ import com.cloudticket.rocketmq.MqProducer;
 import com.cloudticket.service.LocalMessageService;
 import com.cloudticket.service.OrderService;
 import com.cloudticket.service.StockService;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +31,10 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -736,6 +741,22 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         }
 
         log.info("订单取消 orderNo={} userId={} 库存已回补", orderNo, order.getUserId());
+    }
+
+    @Override
+    public void exportMerchantOrders(MerchantOrderPageQuery query, HttpServletResponse response) throws IOException {
+        Long merchantId=BaseContext.getCurrentId();
+        List<MerchantOrderExportVO> list=orderMapper.selectMerchantOrderExport(merchantId,query);
+        list.forEach(vo->{
+            vo.setStatusDesc(OrderStatus.of(vo.getStatus()).getDesc());
+        });
+        // ① 响应头：Excel MIME + 附件 + 中文文件名
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("UTF-8");
+        String fileName = URLEncoder.encode("订单报表.xlsx", StandardCharsets.UTF_8).replace("+", "%20");
+        response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + fileName);
+
+        EasyExcel.write(response.getOutputStream(), MerchantOrderExportVO.class).sheet("订单报表").doWrite(list);
     }
 
     /** 姓名脱敏：保留姓，其余变 *（张三 → 张*） */

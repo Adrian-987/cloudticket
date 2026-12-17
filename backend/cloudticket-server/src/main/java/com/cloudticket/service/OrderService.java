@@ -7,9 +7,11 @@ import com.cloudticket.common.result.PageResult;
 import com.cloudticket.pojo.dto.*;
 import com.cloudticket.pojo.entity.Orders;
 import com.cloudticket.pojo.vo.*;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Map;
 
@@ -42,4 +44,6 @@ public interface OrderService extends IService<Orders> {
     void cancelTimeout(String orderNo);
 
      void doCancel(Orders order);
+
+    void exportMerchantOrders(MerchantOrderPageQuery query, HttpServletResponse response) throws IOException;
 }
