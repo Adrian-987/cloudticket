@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cloudticket.mapper.StatsMapper">
+
+    <!-- 1. 概览：4 个标量子查询（外层无 FROM；每个子查询各用各的表） -->
+    <select id="overview" resultType="com.cloudticket.pojo.vo.StatsOverviewVO">
+        SELECT
+          (SELECT COUNT(*) FROM orders o
+            WHERE o.merchant_id = #{merchantId} AND o.status IN (1,2,3,4,6)
+              AND o.pay_time >= #{start} AND o.pay_time &lt; #{end}) AS orderCount,
+          (SELECT COUNT(*) FROM order_item oi JOIN orders o ON o.id = oi.order_id
+            WHERE o.merchant_id = #{merchantId} AND o.status IN (1,2,3,4,6)
+              AND o.pay_time >= #{start} AND o.pay_time &lt; #{end}) AS soldCount,
+          (SELECT COALESCE(SUM(o.pay_amount), 0) FROM orders o
+            WHERE o.merchant_id = #{merchantId} AND o.status IN (1,2,3,4,6)
+              AND o.pay_time >= #{start} AND o.pay_time &lt; #{end}) AS salesAmount,
+          (SELECT COUNT(*) FROM refund r JOIN orders o ON o.id = r.order_id
+            WHERE o.merchant_id = #{merchantId} AND r.status = 2
+              AND r.create_time >= #{start} AND r.create_time &lt; #{end}) AS refundCount
+    </select>
+
+    <!-- 2. trend A：按日 订单数 + 销售额（只查 orders，不 join 明细防 SUM 膨胀） -->
+    <select id="trendOrders" resultType="com.cloudticket.pojo.vo.StatsTrendItemVO">
+        SELECT DATE_FORMAT(o.pay_time, '%Y-%m-%d') AS date,
+               COUNT(*) AS orderCount,
+               COALESCE(SUM(o.pay_amount), 0) AS salesAmount
+        FROM orders o
+        WHERE o.merchant_id = #{merchantId} AND o.status IN (1,2,3,4,6)
+          AND o.pay_time >= #{start} AND o.pay_time &lt; #{end}
+        GROUP BY DATE_FORMAT(o.pay_time, '%Y-%m-%d')
+    </select>
+
+    <!-- 3. trend B：按日 销量（order_item JOIN orders） -->
+    <select id="trendItems" resultType="com.cloudticket.pojo.vo.StatsTrendItemVO">
+        SELECT DATE_FORMAT(o.pay_time, '%Y-%m-%d') AS date,
+               COUNT(*) AS soldCount
+        FROM order_item oi JOIN orders o ON o.id = oi.order_id
+        WHERE o.merchant_id = #{merchantId} AND o.status IN (1,2,3,4,6)
+          AND o.pay_time >= #{start} AND o.pay_time &lt; #{end}
+        GROUP BY DATE_FORMAT(o.pay_time, '%Y-%m-%d')
+    </select>
+
+    <!-- 4. top：按演出汇总销售额（不 join order_item） -->
+    <select id="top" resultType="com.cloudticket.pojo.vo.StatsTopItemVO">
+        SELECT o.show_id AS showId, si.title AS showTitle,
+               SUM(o.pay_amount) AS salesAmount
+        FROM orders o
+        LEFT JOIN show_info si ON si.id = o.show_id
+        WHERE o.merchant_id = #{merchantId} AND o.status IN (1,2,3,4,6)
+          AND o.pay_time >= #{start} AND o.pay_time &lt; #{end}
+        GROUP BY o.show_id, si.title
+        ORDER BY salesAmount DESC, o.show_id ASC
+        LIMIT 10
+    </select>
+
+</mapper>
