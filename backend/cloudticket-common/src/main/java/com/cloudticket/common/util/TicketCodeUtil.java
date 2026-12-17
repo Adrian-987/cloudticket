@@ -2,6 +2,7 @@ package com.cloudticket.common.util;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.SecureUtil;
+import com.cloudticket.common.exception.BaseException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -19,6 +20,7 @@ public class TicketCodeUtil {
 
     /** 票号与签名的分隔符 */
     private static final String SEPARATOR = ".";
+    private static final long WINDOW_SECONDS = 30;
 
     //私有化构造器
     private TicketCodeUtil() {
@@ -30,6 +32,38 @@ public class TicketCodeUtil {
     public static String sign(String ticketNo, String secret) {
         String mac = SecureUtil.hmacSha256(secret.getBytes(StandardCharsets.UTF_8)).digestHex(ticketNo);
         return ticketNo + SEPARATOR + mac;
+    }
+
+    public static Long currentWindow(){
+        return System.currentTimeMillis() / 1000 / WINDOW_SECONDS;   // 整除：每 30 秒 +1
+    }
+
+    public static String signDynamic(String ticketNo, String secret, long window){
+        String mac=SecureUtil
+                .hmacSha256(secret.getBytes(StandardCharsets.UTF_8)).digestHex(ticketNo+":"+window);
+        return ticketNo + "." + window + "." + mac;
+    }
+
+    public static String verifyDynamic(String code,String secret){
+        String[] paras=code.split("\\.");
+        if (paras.length!=3){
+            return null;
+        }
+        String ticketNo=paras[0];
+        String windowStr=paras[1];
+        String sign=paras[2];
+        long window;
+        try {
+            window = Long.parseLong(windowStr);
+        } catch (NumberFormatException e) {
+            return null; }
+        // 时间窗 ±1 档
+        if (Math.abs(window-currentWindow())>1){
+            throw new BaseException("该卷码已过期,请刷新后再试");
+        }
+        String mac=SecureUtil
+                .hmacSha256(secret.getBytes(StandardCharsets.UTF_8)).digestHex(ticketNo+":"+window);
+        return MessageDigest.isEqual(mac.getBytes(),sign.getBytes())?ticketNo:null;
     }
 
     /**

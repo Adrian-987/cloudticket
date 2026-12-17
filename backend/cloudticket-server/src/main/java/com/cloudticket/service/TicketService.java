@@ -8,6 +8,7 @@ import com.cloudticket.pojo.dto.UserTicketPageQuery;
 import com.cloudticket.pojo.entity.Ticket;
 import com.cloudticket.pojo.vo.MerchantTicketPageVO;
 import com.cloudticket.pojo.vo.TicketCheckVO;
+import com.cloudticket.pojo.vo.TicketCodeVO;
 import com.cloudticket.pojo.vo.UserTicketPageVO;
 
 public interface TicketService extends IService<Ticket> {
@@ -16,4 +17,6 @@ public interface TicketService extends IService<Ticket> {
     TicketCheckVO ticketCheck(TicketCheckDTO ticketCheckDTO);
 
     PageResult<MerchantTicketPageVO> ticketMerchantPage(MerchantTicketPageQuery ticketMerchantPageQuery);
+
+    TicketCodeVO ticketCode(String ticketNo);
 }

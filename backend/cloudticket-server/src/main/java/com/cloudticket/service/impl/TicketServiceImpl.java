@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> implements TicketService {
@@ -66,7 +67,10 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
             throw new BaseException("请输入票码");
         }
         //2.验签：凭证串 → 裸票号（防伪造：无密钥算不出签名；防篡改：改票号即失败）
-        String ticketNo = TicketCodeUtil.verifyAndExtract(ticketCheckDTO.getTicketCode(), ticketCodeProperties.getSecret());
+        String ticketNo = TicketCodeUtil.verifyDynamic(ticketCheckDTO.getTicketCode(),ticketCodeProperties.getSecret());
+        if (ticketNo == null && !ticketCheckDTO.getTicketCode().contains(".")) {
+            ticketNo =ticketCheckDTO.getTicketCode();                                             // 纯票号（手输兜底）
+        }
         if (ticketNo == null) {
             throw new BaseException("票码无效");
         }
@@ -126,5 +130,24 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         List<MerchantTicketPageVO> rows = ticketMapper.ticketMerchantPage(page,
                 ticketMerchantPageQuery.getSessionId(), BaseContext.getCurrentId());
         return new PageResult<>((int) page.getTotal(), rows);
+    }
+
+    @Override
+    public TicketCodeVO ticketCode(String ticketNo) {
+        Long userId=BaseContext.getCurrentId();
+        Ticket ticket = ticketMapper.selectOne(Wrappers.lambdaQuery(Ticket.class).eq(Ticket::getTicketNo, ticketNo));
+        if (ticket==null|| !Objects.equals(ticket.getUserId(), userId)){
+            throw new BaseException("该票不存在");
+        }
+        if(ticket.getStatus()!=TicketStatus.VALID.getCode()){
+            throw new BaseException("该票卷已退款或已核销,无法生成二维码");
+        }
+        Long window=TicketCodeUtil.currentWindow();
+        String fullCode = TicketCodeUtil.signDynamic(ticketNo, ticketCodeProperties.getSecret(), window);
+        // VO 的 sign 只要 mac 那一段（ticketNo.window.mac → 取最后一段）
+        String sign = fullCode.substring(fullCode.lastIndexOf(".") + 1);
+        LocalDateTime expireAt=LocalDateTime.now().plusSeconds(30-(System.currentTimeMillis()/1000%30));
+        return TicketCodeVO.builder()
+                .ticketNo(ticketNo).window(window).sign(sign).expireAt(expireAt).build();
     }
 }
