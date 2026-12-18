@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudticket.mapper.UserCouponMapper">
+
+    <!-- 我的券包：联表 coupon 取 name；status 前端约定 0/1/2，DB 只存 0/1，2(已过期)=status=0 且 expire_time<=now（查询派生，不落库） -->
+    <select id="selectMyCoupons" resultType="com.cloudticket.pojo.vo.UserCouponVO">
+        SELECT uc.id            AS userCouponId,
+               uc.coupon_id     AS couponId,
+               c.name           AS name,
+               uc.min_amount    AS minAmount,
+               uc.reduce_amount AS reduceAmount,
+               CASE WHEN uc.status = 0 AND uc.expire_time &lt;= NOW() THEN 2 ELSE uc.status END AS status,
+               uc.expire_time   AS expireTime,
+               uc.get_time      AS getTime
+        FROM user_coupon uc
+        JOIN coupon c ON c.id = uc.coupon_id
+        WHERE uc.user_id = #{userId}
+        <choose>
+            <when test="status == 0">
+                AND uc.status = 0 AND uc.expire_time &gt; NOW()
+            </when>
+            <when test="status == 2">
+                AND uc.status = 0 AND uc.expire_time &lt;= NOW()
+            </when>
+            <otherwise>
+                AND uc.status = #{status}
+            </otherwise>
+        </choose>
+        <if test="cursor != null">
+            AND uc.id &lt; #{cursor}
+        </if>
+        ORDER BY uc.id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>
