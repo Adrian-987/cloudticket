@@ -21,4 +21,28 @@
         AND c.valid_end   &gt;= NOW()                         <!-- 未过期 -->
         ORDER BY c.id DESC
     </select>
+    <select id="page" resultType="com.cloudticket.pojo.vo.AdminCouponPageVO">
+        SELECT c.id,
+        c.name,
+        c.min_amount   AS minAmount,
+        c.reduce_amount AS reduceAmount,
+        c.valid_start  AS validStart,
+        c.valid_end    AS validEnd,
+        c.total,
+        c.issued,
+        <!-- ★ 已使用量：这张券被用掉的 user_coupon 数 -->
+        (SELECT COUNT(*) FROM user_coupon uc
+        WHERE uc.coupon_id = c.id AND uc.status = 1) AS usedCount,
+        c.status
+        FROM coupon c
+        <where>
+            <if test="query.getName() != null and query.getName()!= ''">
+                AND c.name LIKE CONCAT('%', #{q.name}, '%')
+            </if>
+            <if test="query.getStatus()!= null">
+                AND c.status = #{q.status}
+            </if>
+        </where>
+        ORDER BY c.id DESC
+    </select>
 </mapper>

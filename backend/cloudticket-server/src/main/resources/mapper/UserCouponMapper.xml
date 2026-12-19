@@ -33,4 +33,33 @@
         ORDER BY uc.id DESC
         LIMIT #{limit}
     </select>
+
+    <!-- 管理端·领取记录：user_coupon JOIN user(phone) LEFT JOIN orders(order_no)；
+         status 派生 0/1/2（2=status=0 且 expire<=now，不落库）；分页由 MP 插件处理（不写 LIMIT） -->
+    <select id="selectCouponRecords" resultType="com.cloudticket.pojo.vo.AdminCouponRecordVO">
+        SELECT uc.id        AS userCouponId,
+               uc.user_id   AS userId,
+               u.phone      AS phone,
+               CASE WHEN uc.status = 0 AND uc.expire_time &lt;= NOW() THEN 2 ELSE uc.status END AS status,
+               o.order_no   AS orderNo,
+               uc.get_time  AS getTime,
+               uc.use_time  AS useTime
+        FROM user_coupon uc
+        JOIN `user` u ON u.id = uc.user_id
+        LEFT JOIN orders o ON o.id = uc.order_id
+        WHERE uc.coupon_id = #{couponId}
+        <choose>
+            <when test="q.status == 0">
+                AND uc.status = 0 AND uc.expire_time &gt; NOW()
+            </when>
+            <when test="q.status == 2">
+                AND uc.status = 0 AND uc.expire_time &lt;= NOW()
+            </when>
+            <when test="q.status == 1">
+                AND uc.status = 1
+            </when>
+        </choose>
+        ORDER BY uc.id DESC
+    </select>
 </mapper>
+

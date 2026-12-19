@@ -11,4 +11,15 @@ public enum CouponStatus {
     ENABLED(1, "启用");
     private final int code;
     private final String desc;
+    public static CouponStatus of(Integer code) {
+        if (code == null) {
+            return null;
+        }
+        for (CouponStatus status : values()) {
+            if (status.code == code) {
+                return status;
+            }
+        }
+        return null;
+    }
 }

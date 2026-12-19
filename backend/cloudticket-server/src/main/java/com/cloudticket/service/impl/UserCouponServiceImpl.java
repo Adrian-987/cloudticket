@@ -1,10 +1,14 @@
 package com.cloudticket.service.impl;
 
+import cn.hutool.core.util.DesensitizedUtil;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.CursorPageResult;
+import com.cloudticket.common.result.PageResult;
 import com.cloudticket.mapper.CouponMapper;
 import com.cloudticket.mapper.UserCouponMapper;
 import com.cloudticket.pojo.dto.UserCouponPageQuery;
@@ -12,6 +16,7 @@ import com.cloudticket.pojo.entity.Coupon;
 import com.cloudticket.pojo.entity.UserCoupon;
 import com.cloudticket.pojo.enums.CouponStatus;
 import com.cloudticket.pojo.enums.UserCouponStatus;
+import com.cloudticket.pojo.vo.AdminCouponRecordVO;
 import com.cloudticket.pojo.vo.UserCouponVO;
 import com.cloudticket.service.UserCouponService;
 import org.springframework.dao.DuplicateKeyException;
