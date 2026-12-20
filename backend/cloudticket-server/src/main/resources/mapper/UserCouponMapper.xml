@@ -2,6 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.cloudticket.mapper.UserCouponMapper">
+    <update id="updateUse">
+        UPDATE user_coupon SET status=1, order_id=#{orderId}, use_time=NOW()
+        WHERE id=#{userCouponId} AND status=0
+    </update>
 
     <!-- 我的券包：联表 coupon 取 name；status 前端约定 0/1/2，DB 只存 0/1，2(已过期)=status=0 且 expire_time<=now（查询派生，不落库） -->
     <select id="selectMyCoupons" resultType="com.cloudticket.pojo.vo.UserCouponVO">

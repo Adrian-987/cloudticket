@@ -47,12 +47,15 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon>implemen
 
     @Override
     public Long couponSave(AdminCouponCreateDTO dto) {
+        if (dto.getMinAmount().compareTo(dto.getReduceAmount())<0){
+            throw new BaseException("满减金额大于最低消费限制,请重新设计");
+        }
         Coupon coupon=new Coupon();
         BeanUtils.copyProperties(dto,coupon);
         try {
             save(coupon);
         }catch (Exception e){
-            throw new BaseException("满减卷创建失败");
+            throw new BaseException("满减券创建失败");
         }
         return coupon.getId();
     }

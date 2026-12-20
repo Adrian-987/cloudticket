@@ -59,7 +59,7 @@ public class TicketCodeUtil {
             return null; }
         // 时间窗 ±1 档
         if (Math.abs(window-currentWindow())>1){
-            throw new BaseException("该卷码已过期,请刷新后再试");
+            throw new BaseException("该票码已过期,请刷新后再试");
         }
         String mac=SecureUtil
                 .hmacSha256(secret.getBytes(StandardCharsets.UTF_8)).digestHex(ticketNo+":"+window);

@@ -32,22 +32,26 @@ public class UserNotifyController {
     }
 
     @PostMapping("/notify/{id}/read")
-    public Result<Boolean> read(@PathVariable Long id) {
-        return Result.success(notifyService.read(id));
+    public Result<Void> read(@PathVariable Long id) {
+        notifyService.read(id);
+        return Result.success();
     }
 
     @PostMapping("/notify/read-all")
-    public Result<Boolean> markAll() {
-        return Result.success(notifyService.markAll());
+    public Result<Void> markAll() {
+        notifyService.markAll();
+        return Result.success();
     }
 
     @DeleteMapping("/notify/{id}")
-    public Result<Boolean> deleteById(@PathVariable Long id) {
-        return Result.success(notifyService.deleteById(id));
+    public Result<Void> deleteById(@PathVariable Long id) {
+        notifyService.deleteById(id);
+        return Result.success();
     }
 
     @DeleteMapping("/notify/read-all")
-    public Result<Boolean> deleteRead() {
-        return Result.success(notifyService.deleteRead());
+    public Result<Void> deleteRead() {
+        notifyService.deleteRead();
+        return Result.success();
     }
 }

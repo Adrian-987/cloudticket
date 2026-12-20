@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudticket.common.context.BaseContext;
+import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.CursorPageResult;
 import com.cloudticket.mapper.NotifyMapper;
 import com.cloudticket.pojo.dto.NotifyPageQuery;
@@ -72,7 +73,7 @@ public class NotifyServiceImpl extends ServiceImpl<NotifyMapper, Notify>implemen
                 .eq(Notify::getId, id)
                 .eq(Notify::getUserId, userId)) > 0;
         if (!exists) {
-            return false;
+            throw new BaseException("该消息不存在");    // 失败抛异常（Controller 只做 Result.success()）
         }
         update(new LambdaUpdateWrapper<Notify>()
                 .eq(Notify::getId, id)
@@ -95,8 +96,12 @@ public class NotifyServiceImpl extends ServiceImpl<NotifyMapper, Notify>implemen
     @Override
     public Boolean deleteById(Long id) {
         Long userId = BaseContext.getCurrentId();
-        return remove(Wrappers.lambdaQuery(Notify.class).eq(Notify::getId, id)
+        boolean ok = remove(Wrappers.lambdaQuery(Notify.class).eq(Notify::getId, id)
                 .eq(Notify::getUserId, userId));
+        if (!ok) {
+            throw new BaseException("该消息不存在");
+        }
+        return true;
     }
 
     @Override

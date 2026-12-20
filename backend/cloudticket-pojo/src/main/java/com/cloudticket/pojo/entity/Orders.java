@@ -68,6 +68,9 @@ public class Orders implements Serializable {
 
     private String cancelReason;
 
+    private Long userCouponId;
+
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 

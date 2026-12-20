@@ -30,4 +30,6 @@ public class UserCreateOrderVO {
 
     /** 提示文案（如：订单已提交，正在为您锁定票位，请稍候） */
     private String tip;
+
+    private BigDecimal discountAmount;
 }

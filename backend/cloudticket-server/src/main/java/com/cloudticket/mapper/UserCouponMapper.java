@@ -25,4 +25,7 @@ public interface UserCouponMapper extends BaseMapper<UserCoupon> {
     IPage<AdminCouponRecordVO> selectCouponRecords(Page<AdminCouponRecordVO> page,
                                                    @Param("couponId") Long couponId,
                                                    @Param("q") AdminCouponRecordPageQuery q);
+
+    int updateUse(@Param("orderId") Long orderId,
+                  @Param("userCouponId") Long userCouponId);
 }

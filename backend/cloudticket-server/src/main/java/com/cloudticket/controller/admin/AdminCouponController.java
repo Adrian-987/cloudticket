@@ -29,18 +29,21 @@ public class AdminCouponController {
     }
 
     @PutMapping("/coupons/{id}")
-    public Result<Boolean> updateCoupon(@PathVariable Long id, @RequestBody @Valid AdminCouponUpdateDTO dto){
-        return Result.success(couponService.updateCoupon(id,dto));
+    public Result<Void> updateCoupon(@PathVariable Long id, @RequestBody @Valid AdminCouponUpdateDTO dto){
+        couponService.updateCoupon(id,dto);
+        return Result.success();
     }
 
     @PutMapping("/coupons/{id}/status")
-    public Result<Boolean> statusCoupon(@PathVariable Long id, @RequestBody @Valid AdminCouponStatusDTO dto){
-        return Result.success(couponService.statusCoupon(id,dto));
+    public Result<Void> statusCoupon(@PathVariable Long id, @RequestBody @Valid AdminCouponStatusDTO dto){
+        couponService.statusCoupon(id,dto);
+        return Result.success();
     }
 
     @DeleteMapping("/coupons/{id}")
-    public Result<Boolean> delectCoupon(@PathVariable Long id){
-        return Result.success(couponService.delectCoupon(id));
+    public Result<Void> delectCoupon(@PathVariable Long id){
+        couponService.delectCoupon(id);
+        return Result.success();
     }
 
     @GetMapping("/coupons/{id}/records")

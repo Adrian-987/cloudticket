@@ -43,10 +43,10 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         Long userId= BaseContext.getCurrentId();
         Coupon coupon = couponMapper.selectById(couponId);
         if (coupon==null||coupon.getStatus()!= CouponStatus.ENABLED.getCode()){
-            throw new BaseException("该卷目前不存在");
+            throw new BaseException("该券目前不存在");
         }
         if (coupon.getValidStart().isAfter(LocalDateTime.now())||coupon.getValidEnd().isBefore(LocalDateTime.now())){
-            throw new BaseException("还不在该卷的领取时间");
+            throw new BaseException("还不在该券的领取时间");
         }
 
         // 先查重：已领过 → 明确提示（否则 total=1 时会被"已领完"盖掉）

@@ -24,6 +24,8 @@ public class OrderCreateDTO {
     @NotNull(message = "场次不能为空")
     private Long sessionId;
 
+    private Long userCouponId;
+
     @NotEmpty(message = "请至少选择一个票档")
     @Size(max = 5, message = "一次最多选择 5 个票档")
     @Valid   // 嵌套集合必须加，否则子 DTO 的校验注解不生效

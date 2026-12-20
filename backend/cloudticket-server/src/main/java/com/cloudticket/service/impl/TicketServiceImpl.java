@@ -116,7 +116,7 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
                 .eq(Ticket::getStatus,TicketStatus.VALID.getCode())
                 .eq(Ticket::getTicketNo,ticketNo).update();
         if (!ok){
-            throw new BaseException("该卷状态不可核销,请重新尝试");
+            throw new BaseException("该票状态不可核销,请重新尝试");
         }
         TicketCheckVO ticketCheckVO=new TicketCheckVO();
         BeanUtils.copyProperties(checkinResultBO,ticketCheckVO);
@@ -140,7 +140,7 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
             throw new BaseException("该票不存在");
         }
         if(ticket.getStatus()!=TicketStatus.VALID.getCode()){
-            throw new BaseException("该票卷已退款或已核销,无法生成二维码");
+            throw new BaseException("该票已退款或已核销,无法生成二维码");
         }
         Long window=TicketCodeUtil.currentWindow();
         String fullCode = TicketCodeUtil.signDynamic(ticketNo, ticketCodeProperties.getSecret(), window);

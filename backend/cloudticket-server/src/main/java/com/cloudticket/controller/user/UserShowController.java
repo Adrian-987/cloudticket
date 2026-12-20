@@ -57,7 +57,8 @@ public class UserShowController {
 
     // Controller：
     @DeleteMapping("/remind/{showId}")
-    public Result<Boolean> cancelRemind(@PathVariable Long showId) {
-        return Result.success(showService.cancelRemind(showId));
+    public Result<Void> cancelRemind(@PathVariable Long showId) {
+        showService.cancelRemind(showId);
+        return Result.success();
     }
 }

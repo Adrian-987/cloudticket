@@ -31,7 +31,7 @@ public abstract class AbstractMqConsumer implements RocketMQListener<MessageExt>
             log.warn("唯一索引冲突（幂等命中，视为成功）topic={} key={}",
                     message.getTopic(), message.getKeys());
             // 正常返回 → ACK：不重试、不落表
-        } catch (Exception e) {
+        } catch (Exception e) {                                 //未知异常,重试3次,3次以上,落库并结束重试
             if (message.getReconsumeTimes() < RECONSUMETIME) throw new RuntimeException(e);
             mqFailureRecordService.record(message, e);
         }

@@ -13,15 +13,18 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 public class OrderCreateMessage {
-    String orderNo;
-    Long userId;
-    Long merchantId;          // ← 补：orders.merchant_id
-    Long showId;
-    Long sessionId;
-    Integer memberQty;        // ← 补（关键）：从会员池扣了几张
-    Integer realQty;          // ← 补（关键）：从公开池扣了几张
-    BigDecimal amount;
-    BigDecimal payAmount;
-    LocalDateTime expireTime;   // ← 同步段算好，消费者直接落库（重试不漂移）
-    List<OrderCreateItemMessage> items;
+    private String orderNo;
+    private Long userId;
+    private Long merchantId;          // ← 补：orders.merchant_id
+    private Long showId;
+    private Long sessionId;
+    private Integer memberQty;        // ← 补（关键）：从会员池扣了几张
+    private Integer realQty;          // ← 补（关键）：从公开池扣了几张
+    private BigDecimal amount;
+    private BigDecimal payAmount;
+    private LocalDateTime expireTime;   // ← 同步段算好，消费者直接落库（重试不漂移）
+    private List<OrderCreateItemMessage> items;
+    private Long couponId;
+    private Long userCouponId;
+    private BigDecimal reduceAmount;
 }

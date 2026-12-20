@@ -23,6 +23,7 @@ import com.cloudticket.rocketmq.MqProducer;
 import com.cloudticket.service.LocalMessageService;
 import com.cloudticket.service.OrderService;
 import com.cloudticket.service.StockService;
+import com.cloudticket.service.UserCouponService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -95,6 +96,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
 
     @Autowired
     LocalMessageService localMessageService;
+
+    @Autowired
+    UserCouponService userCouponService;
+
+    @Autowired
+    UserCouponMapper userCouponMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -208,14 +215,33 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 throw new BaseException("票档「" + category.getName() + "」超出限购数量");
             }
         }
-
         // ===== ⑦ 金额：服务端重算（价格取 DB，不信前端） =====
         BigDecimal amount = BigDecimal.ZERO;
+        BigDecimal discount=BigDecimal.ZERO;
+        UserCoupon userCoupon=new UserCoupon();
         for (Map.Entry<Long, Integer> entry : currentMap.entrySet()) {
             amount = amount.add(categoryMap.get(entry.getKey()).getPrice()
                     .multiply(BigDecimal.valueOf(entry.getValue())));
         }
-        BigDecimal payAmount = amount;   // P1 无券，discount = 0
+        if(orderCreateDTO.getUserCouponId()!=null){
+            userCoupon=userCouponService.getById(orderCreateDTO.getUserCouponId());
+            if(userCoupon==null|| !currentId.equals(userCoupon.getUserId())){
+                throw new BaseException("该券不存在/不可使用");
+            }
+            if (userCoupon.getStatus()!=UserCouponStatus.UNUSED.getCode()){
+                throw new BaseException("该券的状态不可用");
+            }
+            if(userCoupon.getExpireTime().isBefore(LocalDateTime.now())){
+                throw new BaseException("该券已过期");
+            }
+
+            if (amount.compareTo(userCoupon.getMinAmount())<0){
+                throw new BaseException("目前金额还未达到用券门槛");
+            }
+            discount=amount.min(userCoupon.getReduceAmount());
+        }
+
+        BigDecimal payAmount = amount.subtract(discount);
         String orderNo=generateOrderNo();
         // 支付截止时间：同步段算一次，消息和返回共用（重试不漂移）
         LocalDateTime expireTime = LocalDateTime.now().plusMinutes(PAY_EXPIRE_MINUTES);
@@ -288,6 +314,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 .realQty(realQty)
                 .amount(amount)
                 .payAmount(payAmount)
+                .reduceAmount(discount)
+                .couponId(userCoupon.getCouponId())
+                .userCouponId(userCoupon.getId())
                 .expireTime(expireTime)
                 .items(list1)
                 .build();
@@ -308,6 +337,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                 .status(0)
                 .statusDesc(ORDER_VO_STATUS_DESC)
                 .tip("订单已提交，正在为您锁定票位，请稍候")
+                .discountAmount(discount)
                 .build();
     }
 
@@ -563,13 +593,20 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                     .memberQty(body.getMemberQty())
                     .realQty(body.getRealQty())
                     .amount(body.getAmount())
-                    .discountAmount(BigDecimal.ZERO)
+                    .discountAmount(body.getReduceAmount())
                     .payAmount(body.getPayAmount())
                     .status(OrderStatus.WAIT_PAY.getCode())
                     .expireTime(body.getExpireTime())
+                    .couponId(body.getCouponId())
+                    .userCouponId(body.getUserCouponId())
                     .build();
             orderMapper.insert(order);
-
+            if(body.getCouponId()!=null && body.getUserCouponId()!=null){
+                int row=userCouponMapper.updateUse(order.getId(),body.getUserCouponId());
+                if (row==0){
+                    throw new MqBizException("该券核销异常");
+                }
+            }
 
             // ② 批量查票档单价
             List<Long> categoryIds = body.getItems().stream()
