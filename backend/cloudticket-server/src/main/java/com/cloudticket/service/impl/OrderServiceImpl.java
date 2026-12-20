@@ -261,73 +261,79 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             }
         }
         List<StockDeductDTO> list=new ArrayList<>();
-        for (Map.Entry<Long,List<String>> entry:cardsByCategory.entrySet()){
-            StockDeductDTO dto = StockDeductDTO.builder()
-                    .sessionId(sessionId)
-                    .categoryId(entry.getKey())
-                    .qty(entry.getValue().size())
-                    .userId(currentId)
-                    .vip(isVip)
-                    .limitPerUser(categoryMap.get(entry.getKey()).getLimitPerUser())
-                    .idCards(entry.getValue())
-                    .orderNo(orderNo)
-                    .build();
-            int success = stockService.deduct(dto);
-            if (success!=0){
-                list.forEach(dto1->{
-                    stockService.rollback(dto1);
-
-                });
-                // 更好：按 code 给具体原因
-                switch (success) {
-                    case STOCK_NO_STOCK: throw new BaseException("票档售罄");
-                    case STOCK_OVER_LIMIT: throw new BaseException("超出限购");
-                    case STOCK_IDCARD_DUPLICATE: throw new BaseException("该证件已购买过本场次");
-                    case STOCK_LOADED: throw new BaseException("该场次未开售");
-                    default: throw new BaseException("下单失败，请重试");
-                }
-            }
-            list.add(dto);
-        }
-        int memQty=0,realQty=0;
-        List<OrderCreateItemMessage> list1=new ArrayList<>();
-        for (Map.Entry<Long,List<Long>> entry:attendeeIdsByCategory.entrySet()){
-            StockFlowDTO flow = stockService.flow(orderNo,entry.getKey());
-            memQty+= flow.getMemberQty();
-            realQty+=flow.getRealQty();
-            OrderCreateItemMessage message = OrderCreateItemMessage.builder()
-                    .categoryId(entry.getKey())
-                    .attendeeIds(entry.getValue())
-                    .memberQty(flow.getMemberQty())
-                    .realQty(flow.getRealQty())
-                    .build();
-            list1.add(message);
-        }
-        OrderCreateMessage message = OrderCreateMessage
-                .builder()
-                .orderNo(orderNo)
-                .userId(currentId)
-                .merchantId(showInfo.getMerchantId())
-                .showId(showInfo.getId())
-                .sessionId(sessionId)
-                .memberQty(memQty)
-                .realQty(realQty)
-                .amount(amount)
-                .payAmount(payAmount)
-                .reduceAmount(discount)
-                .couponId(userCoupon.getCouponId())
-                .userCouponId(userCoupon.getId())
-                .expireTime(expireTime)
-                .items(list1)
-                .build();
         try {
+            for (Map.Entry<Long,List<String>> entry:cardsByCategory.entrySet()){
+                StockDeductDTO dto = StockDeductDTO.builder()
+                        .sessionId(sessionId)
+                        .categoryId(entry.getKey())
+                        .qty(entry.getValue().size())
+                        .userId(currentId)
+                        .vip(isVip)
+                        .limitPerUser(categoryMap.get(entry.getKey()).getLimitPerUser())
+                        .idCards(entry.getValue())
+                        .orderNo(orderNo)
+                        .build();
+                int success = stockService.deduct(dto);
+                if (success!=0){
+                    // 更好：按 code 给具体原因
+                    switch (success) {
+                        case STOCK_NO_STOCK: throw new BaseException("票档售罄");
+                        case STOCK_OVER_LIMIT: throw new BaseException("超出限购");
+                        case STOCK_IDCARD_DUPLICATE: throw new BaseException("该证件已购买过本场次");
+                        case STOCK_LOADED: throw new BaseException("该场次未开售");
+                        default: throw new BaseException("下单失败，请重试");
+                    }
+                }
+                list.add(dto);
+            }
+            int memQty=0,realQty=0;
+            List<OrderCreateItemMessage> list1=new ArrayList<>();
+            for (Map.Entry<Long,List<Long>> entry:attendeeIdsByCategory.entrySet()){
+                StockFlowDTO flow = stockService.flow(orderNo,entry.getKey());
+                memQty+= flow.getMemberQty();
+                realQty+=flow.getRealQty();
+                OrderCreateItemMessage message = OrderCreateItemMessage.builder()
+                        .categoryId(entry.getKey())
+                        .attendeeIds(entry.getValue())
+                        .memberQty(flow.getMemberQty())
+                        .realQty(flow.getRealQty())
+                        .build();
+                list1.add(message);
+            }
+            OrderCreateMessage message = OrderCreateMessage
+                    .builder()
+                    .orderNo(orderNo)
+                    .userId(currentId)
+                    .merchantId(showInfo.getMerchantId())
+                    .showId(showInfo.getId())
+                    .sessionId(sessionId)
+                    .memberQty(memQty)
+                    .realQty(realQty)
+                    .amount(amount)
+                    .payAmount(payAmount)
+                    .reduceAmount(discount)
+                    .couponId(userCoupon.getCouponId())
+                    .userCouponId(userCoupon.getId())
+                    .expireTime(expireTime)
+                    .items(list1)
+                    .build();
             mqProducer.sendSync("cloudticket-order:CREATE",message,orderNo);
         } catch (Exception e) {
-            list.forEach(o->{
-                stockService.rollback(o);
-            });
-            throw new BaseException("系统繁忙,请重试");
+            // 无论业务失败还是系统异常，已扣成功的都回滚
+            for (StockDeductDTO d : list) {
+                try {
+                    stockService.rollback(d);
+                } catch (Exception ex) {
+                    log.error("下单失败回滚库存异常 orderNo={} categoryId={}", orderNo, d.getCategoryId(), ex);
+                }
+            }
+            if (e instanceof BaseException be) {
+                throw be;                       // 业务异常：保留原有提示文案
+            }
+            log.error("下单扣库存系统异常 orderNo={}", orderNo, e);
+            throw new BaseException("系统繁忙，请重试");
         }
+
         // ⑫ 返回"排队中"
         return UserCreateOrderVO.builder()
                 .orderNo(orderNo)
