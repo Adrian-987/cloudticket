@@ -666,6 +666,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void cancelTimeout(String orderNo) {
         Orders orders=getOne(Wrappers.lambdaQuery(Orders.class).eq(Orders::getOrderNo,orderNo));
         if (orders==null){
@@ -748,6 +749,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void doCancel(Orders order) {
         Long id = order.getId();
         String orderNo =order.getOrderNo();
@@ -782,7 +784,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                     .userId(order.getUserId()).idCards(cards)
                     .build());
         }
-
+        userCouponMapper.release(order.getId(),order.getUserId());
         log.info("订单取消 orderNo={} userId={} 库存已回补", orderNo, order.getUserId());
     }
 

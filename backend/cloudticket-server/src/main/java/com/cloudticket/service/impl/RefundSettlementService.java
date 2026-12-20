@@ -48,6 +48,8 @@ public class RefundSettlementService {
 
     @Autowired
     OrderItemMapper orderItemMapper;
+    @Autowired
+    private UserCouponMapper userCouponMapper;
 
     @Transactional(rollbackFor = Exception.class)
     public void settleSuccess(Refund refund, Orders order) {
@@ -100,7 +102,7 @@ public class RefundSettlementService {
         }
 
         // ⑦ 退券,优惠券模块还没做
-
+        userCouponMapper.release(order.getId(),order.getUserId());
         // ⑧ 站内信（type=3 退款）
         notifyService.save(Notify.builder()
                 .userId(order.getUserId()).type(NotifyType.REFUND.getCode())

@@ -28,4 +28,7 @@ public interface UserCouponMapper extends BaseMapper<UserCoupon> {
 
     int updateUse(@Param("orderId") Long orderId,
                   @Param("userCouponId") Long userCouponId);
+
+    void release(@Param("orderId") Long orderId,
+                 @Param("userId") Long userId);
 }
