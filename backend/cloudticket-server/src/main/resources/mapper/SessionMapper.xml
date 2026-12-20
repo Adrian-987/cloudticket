@@ -4,10 +4,13 @@
 
 <mapper namespace="com.cloudticket.mapper.SessionMapper">
 
-    <!-- ① 到开售时间 → 销售中（0 未开售 → 1 销售中）；条件更新，重复执行幂等 -->
+    <!-- ① 到开售时间 → 销售中（0 未开售 → 1 销售中）；条件更新，重复执行幂等
+         仅推动已审核通过(3)/销售中(4)演出的场次：草稿(0)/待审核(1)/驳回(2)/已结束(5)/已下架(6) 不动 -->
     <update id="startSale">
-        UPDATE show_session SET status = 1
-        WHERE status = 0 AND sale_start_time &lt;= NOW()
+        UPDATE show_session ss SET ss.status = 1
+        WHERE ss.status = 0 AND ss.sale_start_time &lt;= NOW()
+          AND EXISTS (SELECT 1 FROM show_info si
+                      WHERE si.id = ss.show_id AND si.status IN (3, 4))
     </update>
 
     <!-- ② 演出时间已过 → 已结束（1 销售中 → 2 已结束） -->
@@ -15,10 +18,13 @@
         UPDATE show_session SET status = 2
         WHERE status = 1 AND session_time &lt; NOW()
     </update>
+    <!-- 需要装载 Redis 库存的场次：仅可售演出（已审核通过/销售中）+ 场次未开售/销售中 + 在开售时间窗内 -->
     <select id="selectIdsNeedStock" resultType="java.lang.Long">
-        select id from show_session where status in (0,1)
-        and sale_start_time &lt;= now()
-        AND sale_end_time &gt;= now()
+        SELECT ss.id FROM show_session ss
+        JOIN show_info si ON si.id = ss.show_id AND si.status IN (3, 4)
+        WHERE ss.status IN (0, 1)
+          AND ss.sale_start_time &lt;= NOW()
+          AND ss.sale_end_time &gt;= NOW()
     </select>
     <select id="selectIdsToClean" resultType="java.lang.Long">
         SELECT id FROM show_session
