@@ -25,6 +25,7 @@ import com.cloudticket.pojo.enums.ShowStatus;
 import com.cloudticket.pojo.vo.*;
 import com.cloudticket.service.ShowService;
 import com.cloudticket.service.VenueService;
+import com.cloudticket.task.SessionStockLoader;
 import com.github.benmanes.caffeine.cache.Cache;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -92,6 +93,11 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
 
     @Autowired
     VenueService venueService;
+
+    @Autowired
+    SessionStockLoader sessionStockLoader;
+    @Autowired
+    private OrderMapper orderMapper;
 
     @Override
     public PageResult<AdminShowVO> showAdminPage(ShowPageQuery showPageQuery) {
@@ -289,6 +295,10 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
 
         log.info("演出下架 showId={} merchantId={}", id, BaseContext.getCurrentId());
         evictDetailCache(id);
+        List<ShowSession> list=sessionMapper.selectList(Wrappers.lambdaQuery(ShowSession.class).eq(ShowSession::getShowId,id));
+        for (ShowSession session:list){
+            sessionStockLoader.clearSessionStock(session.getId());
+        }
     }
 
     @Override
@@ -532,6 +542,93 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
                 .failCount(errors.size())
                 .errors(errors)
                 .build();
+    }
+
+    @Override
+    public void onSaleShow(Long id) {
+        ShowInfo show = getById(id);
+        Long merchantId= BaseContext.getCurrentId();
+        if (show==null){
+            throw new BaseException("该演出不存在");
+        }
+        if(!show.getMerchantId().equals(merchantId)){
+            throw new BaseException("无权操作该演出");
+        }
+        if(show.getStatus()!=ShowStatus.OFF_SALE.getCode()){
+            throw new BaseException("该演出状态不允许重新上架");
+        }
+        List<ShowSession> showSessions = sessionMapper.selectList(Wrappers.lambdaQuery(ShowSession.class).eq(ShowSession::getShowId, id)
+                .gt(ShowSession::getSessionTime, LocalDateTime.now())
+                .in(ShowSession::getStatus
+                        ,SessionStatus.ON_SALE.getCode()
+                        ,SessionStatus.NOT_ON_SALE.getCode()));
+        if (showSessions.isEmpty()){
+            throw new BaseException("该演出没有可售场次");
+        }
+        boolean success = lambdaUpdate().set(ShowInfo::getStatus, ShowStatus.ON_SALE.getCode())
+                .eq(ShowInfo::getId, id)
+                .eq(ShowInfo::getMerchantId, merchantId)
+                .eq(ShowInfo::getStatus, ShowStatus.OFF_SALE.getCode())
+                .update();
+        if (!success){
+            throw new BaseException("重新上架失败,请重试尝试");
+        }
+        for(ShowSession session:showSessions){
+            if (LocalDateTime.now().isBefore(session.getSaleEndTime()) && LocalDateTime.now().isAfter(session.getSaleStartTime())){
+                sessionStockLoader.loadSessionStock(session.getId());
+            }
+        }
+        evictDetailCache(id);
+
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteShow(Long id) {
+        Long merchantId = BaseContext.getCurrentId();
+        ShowInfo show = getById(id);
+        if (show == null) {
+            throw new BaseException("该演出不存在");
+        }
+        if (!show.getMerchantId().equals(merchantId)) {
+            throw new BaseException("无权操作该演出");
+        }
+        // 仅草稿(0) / 审核驳回(2) 可删除
+        if (show.getStatus() != ShowStatus.DRAFT.getCode()
+                && show.getStatus() != ShowStatus.REJECTED.getCode()) {
+            throw new BaseException("该演出状态不可删除（仅草稿/审核驳回可删除）");
+        }
+        // 有过订单（任意状态）不允许删除
+        Long orderCount = orderMapper.selectCount(Wrappers.lambdaQuery(Orders.class)
+                .eq(Orders::getShowId, id));
+        if (orderCount != null && orderCount > 0) {
+            throw new BaseException("该演出存在订单，不允许删除");
+        }
+        // 级联删除：交叉库存 → 票档 → 场次 → 演出
+        List<Long> sessionIds = sessionMapper.selectList(Wrappers.lambdaQuery(ShowSession.class)
+                        .eq(ShowSession::getShowId, id))
+                .stream().map(ShowSession::getId).toList();
+        if (!sessionIds.isEmpty()) {
+            stockMapper.delete(Wrappers.lambdaQuery(SessionCategoryStock.class)
+                    .in(SessionCategoryStock::getSessionId, sessionIds));
+        }
+        ticketCategoryMapper.delete(Wrappers.lambdaQuery(TicketCategory.class)
+                .eq(TicketCategory::getShowId, id));
+        sessionMapper.delete(Wrappers.lambdaQuery(ShowSession.class)
+                .eq(ShowSession::getShowId, id));
+        removeById(id);
+
+        // 缓存清理：场次库存类 key + 余量缓存 + 演出详情（Redis + 本地 Caffeine）
+        for (Long sessionId : sessionIds) {
+            sessionStockLoader.clearSessionStock(sessionId);//下单lua使用
+            try {
+                redisTemplate.delete(CacheKey.SESSION_STOCK + sessionId);//短缓存,用户余量
+            } catch (Exception e) {
+                log.warn("清除余量缓存失败 sessionId={}", sessionId, e);
+            }
+        }
+        evictDetailCache(id);//长缓存,演出信息
+        log.info("演出删除 showId={} merchantId={} sessionCount={}", id, merchantId, sessionIds.size());
     }
 
     @Override

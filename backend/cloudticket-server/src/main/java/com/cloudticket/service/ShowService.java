@@ -50,4 +50,8 @@ public interface ShowService extends IService<ShowInfo> {
     Boolean cancelRemind(Long showId);
 
     ShowImportResultVO showImport(MultipartFile file);
+
+    void onSaleShow(Long id);
+
+    void deleteShow(Long id);
 }

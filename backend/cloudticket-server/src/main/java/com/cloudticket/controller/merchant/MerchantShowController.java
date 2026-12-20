@@ -61,4 +61,16 @@ public class MerchantShowController {
     public Result<ShowImportResultVO> importShows(@RequestParam("file") MultipartFile file) {
         return Result.success(showService.showImport(file));
     }
+
+    @PostMapping("/shows/{id}/on-sale")
+    public Result onSaleShow(@PathVariable Long id){
+        showService.onSaleShow(id);
+        return Result.success();
+    }
+
+    @DeleteMapping("/shows/{id}")
+    public Result deleteShow(@PathVariable Long id){
+        showService.deleteShow(id);
+        return Result.success();
+    }
 }
