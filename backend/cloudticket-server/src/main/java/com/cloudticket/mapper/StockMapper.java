@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cloudticket.pojo.entity.SessionCategoryStock;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+import java.util.Set;
+
 public interface StockMapper extends BaseMapper<SessionCategoryStock> {
     int saveCount(@Param("sessionId") Long sessionId,
                   @Param("categoryId") Long categoryId,
@@ -23,4 +26,6 @@ public interface StockMapper extends BaseMapper<SessionCategoryStock> {
     int cancelMemberCount(@Param("sessionId") Long sessionId,
                           @Param("categoryId") Long categoryId,
                           @Param("cnt") Integer cnt);
+
+    List<SessionCategoryStock> selectSellableStock(@Param("sids") Set<Long> sids);
 }

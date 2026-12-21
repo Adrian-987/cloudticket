@@ -30,4 +30,18 @@
         WHERE session_id = #{sessionId} AND category_id = #{categoryId}
         AND sold_member_count >= #{cnt}
     </update>
+    <select id="selectSellableStock" resultType="com.cloudticket.pojo.entity.SessionCategoryStock">
+        SELECT scs.*
+        FROM session_category_stock scs
+        JOIN show_session ss ON ss.id = scs.session_id
+        JOIN show_info si ON si.id = ss.show_id
+        WHERE scs.session_id IN
+        <foreach collection="sids" item="sid" open="(" separator="," close=")">
+            #{sid}
+        </foreach>
+        AND si.status IN (3, 4)                       -- 审核通过 / 销售中
+        AND ss.status IN (0, 1)                       -- 未开售 / 销售中
+        AND ss.sale_start_time &lt;now()            -- 在售窗内
+        AND ss.sale_end_time &gt;NOW()
+    </select>
 </mapper>
