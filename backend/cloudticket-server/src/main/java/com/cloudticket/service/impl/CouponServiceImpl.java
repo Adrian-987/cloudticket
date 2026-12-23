@@ -73,14 +73,23 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon>implemen
 
     @Override
     public Boolean updateCoupon(Long id, AdminCouponUpdateDTO dto) {
+        Coupon coupon = getById(id);
+        if (coupon == null) {
+            throw new BaseException("该优惠券不存在");
+        }
+        // 发行总量只增不减，且不能小于已领取数；不传 total 表示不改总量
+        if (dto.getTotal() != null
+                && (dto.getTotal() < coupon.getTotal() || dto.getTotal() < coupon.getIssued())) {
+            throw new BaseException("发行总量只增不减，不能小于当前总量或已领取数");
+        }
         try {
-            lambdaUpdate().eq(Coupon::getId,id)
-                    .le(Coupon::getTotal,dto.getTotal())
-                    .set(dto.getName()!=null,Coupon::getName,dto.getName())
-                    .set(dto.getMinAmount()!=null,Coupon::getMinAmount,dto.getMinAmount())
-                    .set(dto.getReduceAmount()!=null,Coupon::getReduceAmount,dto.getReduceAmount())
-                    .set(dto.getValidEnd()!=null,Coupon::getValidEnd,dto.getValidEnd())
-                    .set(dto.getValidStart()!=null,Coupon::getValidStart,dto.getValidStart())
+            lambdaUpdate().eq(Coupon::getId, id)
+                    .set(dto.getName() != null, Coupon::getName, dto.getName())
+                    .set(dto.getMinAmount() != null, Coupon::getMinAmount, dto.getMinAmount())
+                    .set(dto.getReduceAmount() != null, Coupon::getReduceAmount, dto.getReduceAmount())
+                    .set(dto.getValidEnd() != null, Coupon::getValidEnd, dto.getValidEnd())
+                    .set(dto.getValidStart() != null, Coupon::getValidStart, dto.getValidStart())
+                    .set(dto.getTotal() != null, Coupon::getTotal, dto.getTotal())
                     .update();
         } catch (Exception e) {
             throw new BaseException("更改数据失败,请重试");
