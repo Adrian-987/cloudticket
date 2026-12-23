@@ -1,6 +1,9 @@
 package com.cloudticket.service.impl;
 
 import cn.hutool.core.util.DesensitizedUtil;
+import com.alibaba.csp.sentinel.Entry;
+import com.alibaba.csp.sentinel.SphU;
+import com.alibaba.csp.sentinel.slots.block.BlockException;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -240,8 +243,12 @@ public class RefundServiceImpl extends ServiceImpl<RefundMapper, Refund>  implem
 
 
     public void doRefund(Orders order, Refund refund) {
-        try {
+        try(Entry entry= SphU.entry("alipayRefund")) {
             paymentService.refund(order, refund, refund.getAmount(), refund.getReason());
+        }  catch (BlockException e) {                           // 熔断中：不调支付宝
+            markRetry(refund);                                 // ★ 必须写 next_retry_time，重试任务才扫得到
+            log.warn("支付宝退款熔断降级，转入重试 refundNo={}", refund.getRefundNo());
+            throw new BaseException("退款处理中，请稍后查看进度");
         } catch (Exception e) {
             markRetry(refund);                                    // ★ 支付宝任何失败都在这里记
             throw new BaseException("退款失败，已进入重试：" + e.getMessage());

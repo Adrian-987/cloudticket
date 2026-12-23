@@ -1,5 +1,7 @@
 package com.cloudticket.controller.user;
 
+import com.alibaba.csp.sentinel.annotation.SentinelResource;
+import com.alibaba.csp.sentinel.slots.block.BlockException;
 import com.cloudticket.common.result.PageResult;
 import com.cloudticket.common.result.Result;
 import com.cloudticket.pojo.dto.UserShowPageQuery;
@@ -38,9 +40,15 @@ public class UserShowController {
     }
 
     @GetMapping("/sessions/{sessionId}/categories")
+    @SentinelResource(value = "sessionStock", blockHandler = "stockBlocked")
     public Result<SessionStockVO> showUserStock(@PathVariable Long sessionId){
         SessionStockVO sessionStockVO=showService.showUserStock(sessionId);
         return Result.success(sessionStockVO);
+    }
+
+    /** 热点参数限流兜底（方法名与 @SentinelResource.blockHandler 一致，签名 = 原参数 + BlockException） */
+    public Result<SessionStockVO> stockBlocked(Long sessionId, BlockException e) {
+        return Result.error("当前场次太火爆，请稍后再试");
     }
 
     @GetMapping("/shows/hot")

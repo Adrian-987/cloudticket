@@ -1,5 +1,8 @@
 package com.cloudticket.config;
 
+import com.alibaba.csp.sentinel.adapter.spring.webmvc_v6x.SentinelWebInterceptor;
+import com.alibaba.csp.sentinel.adapter.spring.webmvc_v6x.config.SentinelWebMvcConfig;
+import com.cloudticket.handler.SentinelBlockHandler;
 import com.cloudticket.interceptor.JwtAuthInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
@@ -21,6 +24,10 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+
+        SentinelWebMvcConfig config = new SentinelWebMvcConfig();
+        config.setBlockExceptionHandler(new SentinelBlockHandler());
+        registry.addInterceptor(new SentinelWebInterceptor(config)).addPathPatterns("/**");
 
         registry.addInterceptor(new JwtAuthInterceptor(jwtProperties.getUser().getSecret(), "userId"))
                 .addPathPatterns("/user/**")
