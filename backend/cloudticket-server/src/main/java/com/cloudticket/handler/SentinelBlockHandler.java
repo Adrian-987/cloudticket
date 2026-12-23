@@ -9,10 +9,13 @@ import com.alibaba.fastjson.JSON;
 import com.cloudticket.common.result.Result;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class SentinelBlockHandler implements BlockExceptionHandler {
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, String resourceName, BlockException e) throws Exception {
+        log.warn("Sentinel 拦截 resource={} type={}", resourceName, e.getClass().getSimpleName());
         String msg = switch (e) {
             case FlowException f -> "系统繁忙，请稍后再试";
             case ParamFlowException p -> "当前场次太火爆，请稍后再试";

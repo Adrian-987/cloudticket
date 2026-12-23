@@ -101,8 +101,8 @@ public class RefundSettlementService {
                     .build());
         }
 
-        // ⑦ 退券,优惠券模块还没做
-        userCouponMapper.release(order.getId(),order.getUserId());
+        // ⑦ 退券：释放本单核销的优惠券（status 1→0，清空 order_id/use_time）
+        userCouponMapper.release(order.getId(), order.getUserId());
         // ⑧ 站内信（type=3 退款）
         notifyService.save(Notify.builder()
                 .userId(order.getUserId()).type(NotifyType.REFUND.getCode())
