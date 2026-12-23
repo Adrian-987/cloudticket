@@ -2,6 +2,7 @@ package com.cloudticket.controller.user;
 
 import com.alibaba.csp.sentinel.annotation.SentinelResource;
 import com.alibaba.csp.sentinel.slots.block.BlockException;
+import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.PageResult;
 import com.cloudticket.common.result.Result;
 import com.cloudticket.pojo.dto.UserShowPageQuery;
@@ -48,7 +49,7 @@ public class UserShowController {
 
     /** 热点参数限流兜底（方法名与 @SentinelResource.blockHandler 一致，签名 = 原参数 + BlockException） */
     public Result<SessionStockVO> stockBlocked(Long sessionId, BlockException e) {
-        return Result.error("当前场次太火爆，请稍后再试");
+        throw new BaseException("当前场次太火爆，请稍后再试");   // 也会被全局处理器接住
     }
 
     @GetMapping("/shows/hot")

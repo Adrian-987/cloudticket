@@ -27,14 +27,14 @@ public class SentinelConfig {
     public void initRules(){
         FlowRule flowRule=new FlowRule("/user/orders");
         flowRule.setGrade(RuleConstant.FLOW_GRADE_QPS);
-        flowRule.setCount(30);
+        flowRule.setCount(350);
         flowRule.setControlBehavior(RuleConstant.CONTROL_BEHAVIOR_DEFAULT);
         FlowRuleManager.loadRules(List.of(flowRule));
 
         ParamFlowRule stockHot = new ParamFlowRule("sessionStock");
         stockHot.setParamIdx(0);
         stockHot.setGrade(RuleConstant.FLOW_GRADE_QPS);
-        stockHot.setCount(10);
+        stockHot.setCount(200);
         stockHot.setDurationInSec(1);
         ParamFlowRuleManager.loadRules(List.of(stockHot));
 
@@ -42,7 +42,7 @@ public class SentinelConfig {
         refundDegrade.setGrade(CircuitBreakerStrategy.SLOW_REQUEST_RATIO.getType());
         refundDegrade.setCount(3000);
         refundDegrade.setSlowRatioThreshold(0.5);
-        refundDegrade.setMinRequestAmount(5);
+        refundDegrade.setMinRequestAmount(3);
         refundDegrade.setStatIntervalMs(10000);
         refundDegrade.setTimeWindow(30);
         DegradeRuleManager.loadRules(List.of(refundDegrade));
