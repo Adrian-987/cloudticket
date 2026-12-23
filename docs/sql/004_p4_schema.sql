@@ -11,7 +11,7 @@ USE cloudticket;
 -- ----------------------------------------------------------------------------
 -- 1. 本地消息表（发件箱模式）
 --    用途：业务事务内写入"待发消息"，事务提交后异步发送，发送失败的记录由定时任务重发
---    只用于 P4 新增的、无其他兜底的消息（PAY_SUCCESS / REFUND_SUCCESS）
+--    只用于 P4 新增的、无其他兜底的消息（PAY_SUCCESS）
 -- ----------------------------------------------------------------------------
 DROP TABLE IF EXISTS `local_message`;
 CREATE TABLE `local_message` (
@@ -67,6 +67,7 @@ CREATE TABLE `notify` (
   `is_read`     TINYINT      NOT NULL DEFAULT 0      COMMENT '0 未读 1 已读',
   `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_biz_type` (`user_id`, `biz_no`, `type`),
   KEY `idx_user_time` (`user_id`, `create_time`),
   KEY `idx_user_read` (`user_id`, `is_read`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '站内信';
@@ -85,7 +86,7 @@ CREATE TABLE `coupon` (
   `reduce_amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00   COMMENT '满减金额',
   `valid_start`   DATETIME      NOT NULL                COMMENT '有效期开始',
   `valid_end`     DATETIME      NOT NULL                COMMENT '有效期结束（领取后的券过期时间取此值）',
-  `total`         INT           NOT NULL DEFAULT 0      COMMENT '发行总量（0 表示不限）',
+  `total`         INT           NOT NULL DEFAULT 0      COMMENT '发行总量（必须 > 0，超过上限不可再领）',
   `issued`        INT           NOT NULL DEFAULT 0      COMMENT '已领取数量',
   `status`        TINYINT       NOT NULL DEFAULT 1      COMMENT '0 停用 1 启用',
   `create_time`   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -107,7 +108,7 @@ CREATE TABLE `user_coupon` (
   `id`            BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
   `coupon_id`     BIGINT        NOT NULL                COMMENT '券模板 id',
   `user_id`       BIGINT        NOT NULL                COMMENT '持有人',
-  `status`        TINYINT       NOT NULL DEFAULT 0      COMMENT '0 未使用 1 已使用 2 已过期',
+  `status`        TINYINT       NOT NULL DEFAULT 0      COMMENT '0 未使用 1 已使用（已过期由 expire_time <= now 查询派生，不落库）',
   `order_id`      BIGINT        NULL                    COMMENT '使用的订单 id',
   `reduce_amount` DECIMAL(10,2) NOT NULL DEFAULT 0.00   COMMENT '快照：满减金额',
   `min_amount`    DECIMAL(10,2) NOT NULL DEFAULT 0.00   COMMENT '快照：使用门槛',

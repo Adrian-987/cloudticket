@@ -33,15 +33,19 @@ cloudticket
 ## 快速开始
 
 ```bash
-# 环境要求：JDK 21、MySQL 8、Redis 7、Maven 3.9+
-# 1. 初始化数据库
+# 环境要求：JDK 21、MySQL 8、Redis 7、RocketMQ 5.x（Docker，见 docs/docker/）、Maven 3.9+
+# 1. 初始化数据库（按序执行 docs/sql/001 ~ 004）
 mysql -uroot -p < docs/sql/001_cloudticket_p1_schema.sql
-# 2. 配置连接（后续提供 application-local.yml 模板）
+mysql -uroot -p < docs/sql/002_cloudticket_init_data.sql
+mysql -uroot -p < docs/sql/003_mq_failure_record.sql
+mysql -uroot -p < docs/sql/004_p4_schema.sql
+# 2. 配置本机连接：backend/cloudticket-server/src/main/resources/application-local.yml
+#    （MySQL / Redis / RocketMQ / JWT 密钥 / 支付宝沙箱等真值；该文件不进 git）
 # 3. 构建并启动（在 backend/ 下执行）
 cd backend
 mvn clean install -DskipTests
 cd cloudticket-server && mvn spring-boot:run
-# 4. 接口文档：http://localhost:8080/doc.html
+# 4. 接口文档：http://localhost:8080/swagger-ui.html（OpenAPI JSON：/v3/api-docs）
 ```
 
 ## 文档索引
@@ -49,19 +53,22 @@ cd cloudticket-server && mvn spring-boot:run
 | 文档 | 说明 |
 |---|---|
 | [票务系统项目大纲.md](./docs/票务系统项目大纲.md) | 产品需求 + 技术方案 + 六期迭代路线（项目宪法） |
-| [docs/sql/](./docs/sql/) | 建表 SQL（按期分文件） |
-| [docs/api/](./docs/api/) | apifox 导出的接口文档 |
+| [docs/api/](./docs/api/) | 接口契约（00 规范 + 01~12 模块，共 82 个接口） |
+| [docs/sql/](./docs/sql/) | 建表 SQL（001~004 按期分文件）+ 表设计说明 |
+| [P4设计与实施记录.md](./docs/P4设计与实施记录.md) | P4 设计决策 + 实施与验收记录（§18） |
+| [P3总结.md](./docs/P3总结.md) / [P4总结.md](./docs/P4总结.md) | 阶段总结（交付 / 决策 / 数据 / 偏差） |
+| [AI协作交接文档.md](./docs/AI协作交接文档.md) | AI 协作规则、踩坑与历史进度 |
 
 ## 里程碑（2026-10-02 启动，允许 ±1 周弹性）
 
-| 阶段 | 内容 | 预计完成 | 状态 |
-|---|---|---|---|
-| P1 | 骨架与双端业务闭环（CRUD/状态机/数据权限/审计） | 2026-10-16 | 🚧 进行中 |
-| P2 | 读优化与可观测（缓存三件套/多级缓存/压测基线/traceId） | 2026-10-27 | ⏳ |
-| P3 | 抢票高并发（Lua 双池/RocketMQ 异步/超时三重保障/支付宝沙箱） | 2026-11-14 | ⏳ |
-| P4 | 可靠性与实时（本地消息表/对账/Sentinel/WebSocket/EasyExcel） | 2026-12-01 | ⏳ |
-| P5 | 社区与玩法（帖子/点赞/评论/签到 Bitmap/积分兑换） | 2026-12-12 | ⏳ |
-| P6 | 加分与交付（ES/部署上线/README 终版/简历） | 2026-12-24 | ⏳ |
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| P1 | 骨架与双端业务闭环（CRUD/状态机/数据权限/审计） | ✅ 已完成（2026-10） |
+| P2 | 读优化与可观测（缓存三件套/多级缓存/压测基线/traceId） | ✅ 已完成（2026-11） |
+| P3 | 抢票高并发（Lua 双池/RocketMQ 异步/超时三重保障/支付宝沙箱） | ✅ 已完成（2026-12-09） |
+| P4 | 可靠性与实时（本地消息表/对账/Sentinel/WebSocket/EasyExcel/优惠券/退票闭环） | ✅ 已完成（2026-12-23） |
+| P5 | 社区与玩法（帖子/点赞/评论/签到 Bitmap/积分兑换） | ⏳ 未开始 |
+| P6 | 加分与交付（ES/部署上线/README 终版/简历） | ⏳ 未开始 |
 
 ## 提交规范
 
