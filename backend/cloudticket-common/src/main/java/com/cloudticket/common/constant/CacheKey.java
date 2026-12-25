@@ -34,4 +34,8 @@ public final class CacheKey {
 
     /** P3 扣减流水（对账依据）：前缀 + orderNo */
     public static final String ORDER_STOCK=PREFIX+"order:stock:";
+
+    public  static final String POST_LIKE = PREFIX + "post:like:";
+
+    public static final  String HOT_POST = PREFIX + "hot:posts";
 }

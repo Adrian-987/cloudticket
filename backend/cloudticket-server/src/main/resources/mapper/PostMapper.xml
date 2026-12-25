@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudticket.mapper.PostMapper">
+
+    <select id="selectPostPage" resultType="com.cloudticket.pojo.vo.UserPostVO">
+        SELECT p.id AS postId,
+        p.user_id AS userId,
+        u.nickname,
+        u.avatar_url AS avatarUrl,
+        p.title,
+        LEFT(p.content, 100) AS summary,
+        p.like_count AS likeCount,
+        p.create_time AS createTime,
+        EXISTS (SELECT 1 FROM post_like pl
+        WHERE pl.post_id = p.id AND pl.user_id = #{viewerId}) AS liked
+        FROM post p JOIN `user` u ON u.id = p.user_id
+        WHERE p.is_deleted = 0
+        <if test="authorId != null">
+            AND p.user_id = #{authorId}
+        </if>
+        <if test="cursor != null">
+            AND p.id &lt; #{cursor}
+        </if>
+        ORDER BY p.id DESC
+        LIMIT #{limit}
+    </select>
+    <select id="selectDetail" resultType="com.cloudticket.pojo.vo.UserPostDetailVO">
+        SELECT p.id AS postId,
+        p.user_id AS userId,
+        u.nickname,
+        u.avatar_url AS avatarUrl,
+        p.title,
+        p.content AS content,
+        p.like_count AS likeCount,
+        p.create_time AS createTime,
+        EXISTS (SELECT 1 FROM post_like pl
+        WHERE pl.post_id = p.id AND pl.user_id = #{viewerId}) AS liked
+        FROM post p JOIN `user` u ON u.id = p.user_id
+        WHERE p.id = #{postId} AND p.is_deleted = 0
+    </select>
+</mapper>
