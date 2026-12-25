@@ -31,6 +31,7 @@ public class Coupon implements Serializable {
     private Integer total;           // 总量
     private Integer issued=0;          // 已领
     private Integer status=0;          // 0 停用 / 1 启用
+    private Integer pointsCost=0;      // 积分兑换价：0 普通领取券 / >0 仅积分兑换券（所需积分）
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
     @TableField(fill = FieldFill.INSERT)
