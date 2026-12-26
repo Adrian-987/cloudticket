@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cloudticket.mapper.CommentMapper">
+
+    <select id="commentPage" resultType="com.cloudticket.pojo.vo.UserCommentVO">
+        SELECT c.id AS commentId,
+        c.user_id AS userId,
+        u.nickname,
+        u.avatar_url AS avatarUrl,
+        c.content,
+        c.reply_count AS replyCount,
+        c.create_time AS createTime
+        FROM comment c JOIN `user` u ON u.id = c.user_id
+        WHERE c.show_id = #{showId} AND c.root_id = 0 AND c.is_deleted = 0
+        <if test="cursor != null">
+            AND c.id &lt;#{cursor}
+        </if>
+        ORDER BY c.id DESC
+        LIMIT #{limit}
+    </select>
+    <select id="selectReplies" resultType="com.cloudticket.pojo.vo.UserCommentReplyVO">
+        SELECT c.id AS replyId,
+        c.user_id AS userId,
+        u.nickname,
+        u.avatar_url AS avatarUrl,
+        c.content,
+        c.create_time AS createTime
+        FROM comment c JOIN `user` u ON u.id = c.user_id
+        WHERE c.root_id = #{rootId} AND c.is_deleted = 0
+        <if test="cursor != null">
+            AND c.id &lt;#{cursor}
+        </if>
+        ORDER BY c.id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

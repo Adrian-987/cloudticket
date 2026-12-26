@@ -33,7 +33,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .addPathPatterns("/user/**")
                 .excludePathPatterns("/user/auth/login",
                         "/user/auth/register",
-                        "/user/shows/**",        // 演出浏览
+                        "/user/shows/*",        // 演出浏览
                         "/user/sessions/**",    // 分类列表 / 分页列表 / 详情
                         "/user/pay/notify");   // 场次票档余量
 
