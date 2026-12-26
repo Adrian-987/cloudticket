@@ -39,4 +39,16 @@
         FROM post p JOIN `user` u ON u.id = p.user_id
         WHERE p.id = #{postId} AND p.is_deleted = 0
     </select>
+    <select id="selectPostsByIds" resultType="com.cloudticket.pojo.vo.UserPostHotVO">
+        SELECT p.id AS postId, p.title,
+        u.nickname,
+        u.avatar_url AS avatarUrl,
+        p.like_count AS likeCount
+        FROM post p JOIN `user` u ON u.id = p.user_id
+        WHERE p.is_deleted = 0
+        AND p.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
 </mapper>

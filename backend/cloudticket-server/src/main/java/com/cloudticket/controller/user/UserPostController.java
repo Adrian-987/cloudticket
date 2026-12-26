@@ -6,12 +6,15 @@ import com.cloudticket.common.result.Result;
 import com.cloudticket.pojo.dto.PostCreateDTO;
 import com.cloudticket.pojo.dto.UserPostPageQuery;
 import com.cloudticket.pojo.vo.UserPostDetailVO;
+import com.cloudticket.pojo.vo.UserPostHotVO;
 import com.cloudticket.pojo.vo.UserPostVO;
 import com.cloudticket.service.PostService;
 import jakarta.annotation.PostConstruct;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/user")
@@ -42,5 +45,28 @@ public class UserPostController {
     public Result<CursorPageResult<UserPostVO>> postMinePage( UserPostPageQuery userPostPageQuery){
         CursorPageResult<UserPostVO> cursorPageResult=postService.postMinePage(userPostPageQuery);
         return Result.success(cursorPageResult);
+    }
+    @DeleteMapping("/posts/{id}")
+    public Result postDelete(@PathVariable Long id){
+        postService.postDelete(id);
+        return Result.success();
+    }
+
+    @GetMapping("/posts/hot")
+    public Result<List<UserPostHotVO>> postHot(@RequestParam(required = false, defaultValue = "10") Integer limit){
+        List<UserPostHotVO> list=postService.postHot(limit);
+        return Result.success(list);
+    }
+
+    @PostMapping("/posts/{id}/like")
+    public Result postsLike(@PathVariable Long id){
+        postService.postLike(id);
+        return Result.success();
+    }
+
+    @DeleteMapping("/posts/{id}/like")
+    public Result postUNLike(@PathVariable Long id){
+        postService.unLike(id);
+        return Result.success();
     }
 }
