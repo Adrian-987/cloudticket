@@ -59,29 +59,20 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         if (owned != null && owned > 0) {
             throw new BaseException("您已领取过该券");
         }
-        UserCoupon userCoupon;
-        try {
-            userCoupon = issueUserCoupon(userId, coupon);
-        } catch (DuplicateKeyException e) {
-            throw new BaseException("您已领取过该券");     // 唯一键重复：事务回滚，issued 也回滚
-        }
-        if (userCoupon == null) {
-            throw new BaseException("该券已领完");
-        }
-        return userCoupon.getId();
+        return issueUserCoupon(userId, coupon).getId();
     }
 
     //用于扣减卷库和写用户卷
     @Override
     public UserCoupon issueUserCoupon(Long userId, Coupon coupon) {
         Long couponId = coupon.getId();
-        // 防超发：CAS issued+1 WHERE issued < total，影响 0 行 = 已领完（返回 null 由调用方翻译文案）
+        // 防超发：CAS issued+1 WHERE issued < total，影响 0 行 = 已领完
         int rows = couponMapper.update(null, Wrappers.<Coupon>lambdaUpdate()
                 .lt(Coupon::getIssued, coupon.getTotal())
                 .eq(Coupon::getId, couponId)
                 .setIncrBy(Coupon::getIssued, 1));
         if (rows == 0) {
-            return null;
+            throw new BaseException("该券已领完");
         }
         UserCoupon userCoupon = UserCoupon.builder().couponId(couponId)
                 .userId(userId)
@@ -91,7 +82,11 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
                 .expireTime(coupon.getValidEnd())
                 .getTime(LocalDateTime.now())
                 .build();
-        save(userCoupon);
+        try {
+            save(userCoupon);
+        } catch (DuplicateKeyException e) {
+            throw new BaseException("您已领取过该券");     // 唯一键重复：事务回滚，issued 也回滚
+        }
         return userCoupon;
     }
 

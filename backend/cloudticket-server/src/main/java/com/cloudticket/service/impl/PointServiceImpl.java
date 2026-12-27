@@ -9,14 +9,16 @@ import com.cloudticket.common.result.CursorPageResult;
 import com.cloudticket.mapper.PointMapper;
 import com.cloudticket.mapper.UserMapper;
 import com.cloudticket.pojo.dto.UserPointsLogPageQuery;
+import com.cloudticket.pojo.entity.Coupon;
 import com.cloudticket.pojo.entity.PointsLog;
 import com.cloudticket.pojo.entity.User;
+import com.cloudticket.pojo.entity.UserCoupon;
+import com.cloudticket.pojo.enums.CouponStatus;
 import com.cloudticket.pojo.enums.PointsLogType;
-import com.cloudticket.pojo.vo.PointsLogVO;
-import com.cloudticket.pojo.vo.UserPointsVO;
-import com.cloudticket.pojo.vo.UserSignCalendarVO;
-import com.cloudticket.pojo.vo.UserSignResultVO;
+import com.cloudticket.pojo.vo.*;
+import com.cloudticket.service.CouponService;
 import com.cloudticket.service.PointService;
+import com.cloudticket.service.UserCouponService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,6 +52,12 @@ public class PointServiceImpl extends ServiceImpl<PointMapper, PointsLog>impleme
 
     @Autowired
     PointMapper pointMapper;
+
+    @Autowired
+    CouponService couponService;
+
+    @Autowired
+    UserCouponService userCouponService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -158,6 +166,53 @@ public class PointServiceImpl extends ServiceImpl<PointMapper, PointsLog>impleme
             rows.add(pointsLogVO);
         }
         return new CursorPageResult<>(rows, nextCursor, hasMore);
+    }
+
+    @Override
+    public List<UserPointsCouponVO> pointCoupons() {
+        return pointMapper.pointCoupons(BaseContext.getCurrentId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long pointExchange(Long couponId) {
+        Long userId=BaseContext.getCurrentId();
+        Coupon coupon = couponService.getById(couponId);
+        if (coupon==null){
+            throw new BaseException("该优惠券不存在");
+        }else if (coupon.getPointsCost()==null||coupon.getPointsCost()<=0){
+            throw new BaseException("该券不支持积分兑换");
+        } else if (coupon.getStatus() != CouponStatus.ENABLED.getCode() || coupon.getValidStart().isAfter(LocalDateTime.now()) || coupon.getValidEnd().isBefore(LocalDateTime.now())) {
+            throw new BaseException("该券当前不可兑换");
+        }
+        UserCoupon userCoupon = userCouponService.getOne(Wrappers.lambdaQuery(UserCoupon.class)
+                .eq(UserCoupon::getCouponId, couponId)
+                .eq(UserCoupon::getUserId, userId));
+        if (userCoupon!=null){
+            throw new BaseException("您已兑换过该券");
+        }
+        //扣减用户积分
+        int row = userMapper.update(Wrappers.<User>lambdaUpdate().eq(User::getId, userId)
+                .ge(User::getPoints, coupon.getPointsCost())
+                .setSql("points = points - " + coupon.getPointsCost()));
+        if (row==0){
+            throw new BaseException("该账户积分不足");
+        }
+        //扣减卷库和写用户卷
+        //有异常会自己抛出
+        UserCoupon userCoupon1=userCouponService.issueUserCoupon(userId,coupon);
+        String bizNo="EXCHANGE:" + userCoupon1.getId();
+        String remark="兑换优惠券：" + coupon.getName();
+        //写积分流水
+        PointsLog pointsLog=PointsLog.builder()
+                .userId(userId)
+                .changeAmount(-coupon.getPointsCost())
+                .type(PointsLogType.EXCHANGE.getCode())
+                .bizNo(bizNo)
+                .remark(remark)
+                .build();
+        save(pointsLog);
+        return userCoupon1.getId();
     }
 
     //写入bitmap的当日offset签到记录并刷新时间

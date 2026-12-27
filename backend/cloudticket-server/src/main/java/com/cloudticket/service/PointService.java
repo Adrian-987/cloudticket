@@ -4,10 +4,9 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudticket.common.result.CursorPageResult;
 import com.cloudticket.pojo.dto.UserPointsLogPageQuery;
 import com.cloudticket.pojo.entity.PointsLog;
-import com.cloudticket.pojo.vo.PointsLogVO;
-import com.cloudticket.pojo.vo.UserPointsVO;
-import com.cloudticket.pojo.vo.UserSignCalendarVO;
-import com.cloudticket.pojo.vo.UserSignResultVO;
+import com.cloudticket.pojo.vo.*;
+
+import java.util.List;
 
 public interface PointService extends IService<PointsLog> {
     UserSignResultVO pointSign();
@@ -17,4 +16,8 @@ public interface PointService extends IService<PointsLog> {
     UserPointsVO pointInfo();
 
     CursorPageResult<PointsLogVO> pointLogs(UserPointsLogPageQuery query);
+
+    List<UserPointsCouponVO> pointCoupons();
+
+    Long pointExchange(Long couponId);
 }
