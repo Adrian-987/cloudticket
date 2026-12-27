@@ -39,10 +39,10 @@
         FROM coupon c
         <where>
             <if test="query.getName() != null and query.getName()!= ''">
-                AND c.name LIKE CONCAT('%', #{q.name}, '%')
+                AND c.name LIKE CONCAT('%', #{query.name}, '%')
             </if>
             <if test="query.getStatus()!= null">
-                AND c.status = #{q.status}
+                AND c.status = #{query.status}
             </if>
         </where>
         ORDER BY c.id DESC
