@@ -38,4 +38,6 @@ public final class CacheKey {
     public  static final String POST_LIKE = PREFIX + "post:like:";
 
     public static final  String HOT_POST = PREFIX + "hot:posts";
+
+    public static final String SIGN = PREFIX + "sign:";
 }
