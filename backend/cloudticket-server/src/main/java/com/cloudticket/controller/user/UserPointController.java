@@ -1,6 +1,10 @@
 package com.cloudticket.controller.user;
 
+import com.cloudticket.common.result.CursorPageResult;
 import com.cloudticket.common.result.Result;
+import com.cloudticket.pojo.dto.UserPointsLogPageQuery;
+import com.cloudticket.pojo.vo.PointsLogVO;
+import com.cloudticket.pojo.vo.UserPointsVO;
 import com.cloudticket.pojo.vo.UserSignCalendarVO;
 import com.cloudticket.pojo.vo.UserSignResultVO;
 import com.cloudticket.service.PointService;
@@ -27,5 +31,15 @@ public class UserPointController {
     public Result<UserSignCalendarVO> signCalendar(){
         UserSignCalendarVO vo=pointService.pointCalendar();
         return Result.success(vo);
+    }
+
+    @GetMapping("/points")
+    public Result<UserPointsVO> pointInfo(){
+        return Result.success(pointService.pointInfo());
+    }
+
+    @GetMapping("/points/logs")
+    public Result<CursorPageResult<PointsLogVO>> pointLogs(UserPointsLogPageQuery query){
+        return Result.success(pointService.pointLogs(query));
     }
 }

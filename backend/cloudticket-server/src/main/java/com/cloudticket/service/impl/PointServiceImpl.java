@@ -5,15 +5,20 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudticket.common.constant.CacheKey;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
+import com.cloudticket.common.result.CursorPageResult;
 import com.cloudticket.mapper.PointMapper;
 import com.cloudticket.mapper.UserMapper;
+import com.cloudticket.pojo.dto.UserPointsLogPageQuery;
 import com.cloudticket.pojo.entity.PointsLog;
 import com.cloudticket.pojo.entity.User;
 import com.cloudticket.pojo.enums.PointsLogType;
+import com.cloudticket.pojo.vo.PointsLogVO;
+import com.cloudticket.pojo.vo.UserPointsVO;
 import com.cloudticket.pojo.vo.UserSignCalendarVO;
 import com.cloudticket.pojo.vo.UserSignResultVO;
 import com.cloudticket.service.PointService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -118,6 +123,41 @@ public class PointServiceImpl extends ServiceImpl<PointMapper, PointsLog>impleme
                 .monthSignedCount(signedDays.size())
                 .todaySigned(signedDays.contains(today.getDayOfMonth()))
                 .build();
+    }
+
+    @Override
+    public UserPointsVO pointInfo() {
+        Long userId = BaseContext.getCurrentId();
+        User user = userMapper.selectById(userId);
+        int points = (user == null || user.getPoints() == null) ? 0 : user.getPoints();
+        return UserPointsVO.builder().points(points).build();
+    }
+
+    @Override
+    public CursorPageResult<PointsLogVO> pointLogs(UserPointsLogPageQuery query) {
+        Long userId = BaseContext.getCurrentId();
+        int limit = query.getLimit() == null ? 10 : Math.clamp(query.getLimit(), 1, 50);
+        List<PointsLog> logs = pointMapper.selectList(Wrappers.<PointsLog>lambdaQuery()
+                .eq(PointsLog::getUserId, userId)
+                .lt(query.getCursor() != null, PointsLog::getId, query.getCursor())
+                .orderByDesc(PointsLog::getId)
+                .last("LIMIT " + (limit + 1)));
+        Boolean hasMore = logs.size() > limit;
+        List<PointsLogVO> rows = new ArrayList<>();
+        String nextCursor = null;
+        if (hasMore) {
+            logs = logs.subList(0, limit);
+            nextCursor = logs.get(limit - 1).getId().toString();
+        }
+        for (PointsLog log : logs) {
+            PointsLogType type = PointsLogType.of(log.getType());
+            PointsLogVO pointsLogVO=new PointsLogVO();
+            BeanUtils.copyProperties(log,pointsLogVO);
+            pointsLogVO.setLogId(log.getId());
+            pointsLogVO.setTypeDesc(type.getDesc());
+            rows.add(pointsLogVO);
+        }
+        return new CursorPageResult<>(rows, nextCursor, hasMore);
     }
 
     //写入bitmap的当日offset签到记录并刷新时间
