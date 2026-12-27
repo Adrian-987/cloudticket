@@ -52,6 +52,10 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon>implemen
         }
         Coupon coupon=new Coupon();
         BeanUtils.copyProperties(dto,coupon);
+        // 不传 pointsCost 时 copyProperties 会把 null 覆盖到实体的默认 0 上，需显式回填
+        if (coupon.getPointsCost() == null) {
+            coupon.setPointsCost(0);
+        }
         try {
             save(coupon);
         }catch (Exception e){
@@ -90,6 +94,7 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon>implemen
                     .set(dto.getValidEnd() != null, Coupon::getValidEnd, dto.getValidEnd())
                     .set(dto.getValidStart() != null, Coupon::getValidStart, dto.getValidStart())
                     .set(dto.getTotal() != null, Coupon::getTotal, dto.getTotal())
+                    .set(dto.getPointsCost() != null, Coupon::getPointsCost, dto.getPointsCost())
                     .update();
         } catch (Exception e) {
             throw new BaseException("更改数据失败,请重试");

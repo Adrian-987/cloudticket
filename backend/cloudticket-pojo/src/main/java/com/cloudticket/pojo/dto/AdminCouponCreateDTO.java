@@ -48,4 +48,8 @@ public class AdminCouponCreateDTO {
     @NotNull(message = "发行总量不能为空")
     @Min(value = 1, message = "发行总量必须大于 0")
     private Integer total;
+
+    /** 积分兑换价：不传 = 普通领取券（落库 0）；> 0 = 仅积分兑换券（所需积分）；须 ≥ 0 */
+    @Min(value = 0, message = "兑换所需积分不能小于 0")
+    private Integer pointsCost;
 }

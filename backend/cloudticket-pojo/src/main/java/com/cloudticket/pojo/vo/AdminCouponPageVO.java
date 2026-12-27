@@ -40,6 +40,9 @@ public class AdminCouponPageVO implements Serializable {
     /** 已领取数量 */
     private Integer issued;
 
+    /** 积分兑换价：0 普通领取券 / > 0 仅积分兑换券（所需积分） */
+    private Integer pointsCost;
+
     /** 已使用数量（user_coupon.status=1） */
     private Integer usedCount;
 

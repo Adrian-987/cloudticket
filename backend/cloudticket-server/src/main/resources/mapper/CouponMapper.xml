@@ -17,6 +17,7 @@
         WHERE uc.user_id = #{userId} AND uc.coupon_id = c.id) AS received
         FROM coupon c
         WHERE c.status = 1                                    <!-- 启用 -->
+        AND c.points_cost = 0                                 <!-- 仅普通领取券；积分兑换券只在积分商店出现 -->
         AND c.valid_start &lt;= NOW()                         <!-- 已到开始时间 -->
         AND c.valid_end   &gt;= NOW()                         <!-- 未过期 -->
         ORDER BY c.id DESC
@@ -30,6 +31,7 @@
         c.valid_end    AS validEnd,
         c.total,
         c.issued,
+        c.points_cost  AS pointsCost,
         <!-- ★ 已使用量：这张券被用掉的 user_coupon 数 -->
         (SELECT COUNT(*) FROM user_coupon uc
         WHERE uc.coupon_id = c.id AND uc.status = 1) AS usedCount,

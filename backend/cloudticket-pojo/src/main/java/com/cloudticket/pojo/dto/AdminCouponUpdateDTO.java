@@ -37,4 +37,8 @@ public class AdminCouponUpdateDTO {
     @Min(value = 1, message = "发行总量必须大于 0")
     private Integer total;
 
+    /** 积分兑换价：0 普通领取券 / > 0 仅积分兑换券；传了须 ≥ 0，不传不改 */
+    @Min(value = 0, message = "兑换所需积分不能小于 0")
+    private Integer pointsCost;
+
 }

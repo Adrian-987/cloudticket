@@ -48,6 +48,9 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         if (coupon.getValidStart().isAfter(LocalDateTime.now())||coupon.getValidEnd().isBefore(LocalDateTime.now())){
             throw new BaseException("还不在该券的领取时间");
         }
+        if (coupon.getPointsCost() != null && coupon.getPointsCost() > 0) {
+            throw new BaseException("该券需积分兑换");
+        }
 
         // 先查重：已领过 → 明确提示（否则 total=1 时会被"已领完"盖掉）
         Long owned = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
@@ -56,13 +59,29 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         if (owned != null && owned > 0) {
             throw new BaseException("您已领取过该券");
         }
-        // 防超发：CAS issued+1 WHERE issued < total，影响 0 行 = 已领完
+        UserCoupon userCoupon;
+        try {
+            userCoupon = issueUserCoupon(userId, coupon);
+        } catch (DuplicateKeyException e) {
+            throw new BaseException("您已领取过该券");     // 唯一键重复：事务回滚，issued 也回滚
+        }
+        if (userCoupon == null) {
+            throw new BaseException("该券已领完");
+        }
+        return userCoupon.getId();
+    }
+
+    //用于扣减卷库和写用户卷
+    @Override
+    public UserCoupon issueUserCoupon(Long userId, Coupon coupon) {
+        Long couponId = coupon.getId();
+        // 防超发：CAS issued+1 WHERE issued < total，影响 0 行 = 已领完（返回 null 由调用方翻译文案）
         int rows = couponMapper.update(null, Wrappers.<Coupon>lambdaUpdate()
                 .lt(Coupon::getIssued, coupon.getTotal())
                 .eq(Coupon::getId, couponId)
                 .setIncrBy(Coupon::getIssued, 1));
         if (rows == 0) {
-            throw new BaseException("该券已领完");
+            return null;
         }
         UserCoupon userCoupon = UserCoupon.builder().couponId(couponId)
                 .userId(userId)
@@ -72,12 +91,8 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
                 .expireTime(coupon.getValidEnd())
                 .getTime(LocalDateTime.now())
                 .build();
-        try {
-            save(userCoupon);
-        } catch (DuplicateKeyException e) {
-            throw new BaseException("您已领取过该券");     // 唯一键重复：事务回滚，issued 也回滚
-        }
-        return userCoupon.getId();
+        save(userCoupon);
+        return userCoupon;
     }
 
     @Override
