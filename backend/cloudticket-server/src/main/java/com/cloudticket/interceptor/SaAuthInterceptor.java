@@ -8,12 +8,20 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.util.function.Consumer;
+
 public class SaAuthInterceptor implements HandlerInterceptor {
 
     private final StpLogic stpLogic;
+    private final Consumer<Long> afterLogin;
 
     public SaAuthInterceptor(StpLogic stpLogic){
+        this(stpLogic, null);
+    }
+
+    public SaAuthInterceptor(StpLogic stpLogic,Consumer<Long> afterLogin){
         this.stpLogic=stpLogic;
+        this.afterLogin=afterLogin;
     }
 
     @Override
@@ -22,7 +30,11 @@ public class SaAuthInterceptor implements HandlerInterceptor {
             return true;                       // 静态资源等非 Controller 直接放行（沿用原逻辑）
         }
         stpLogic.checkLogin();                 // 失败抛 NotLoginException，全局异常处理器接
-        BaseContext.setCurrentId(stpLogic.getLoginIdAsLong());
+        long userId = stpLogic.getLoginIdAsLong();
+        BaseContext.setCurrentId(userId);
+        if (afterLogin != null) {
+            afterLogin.accept(userId);
+        }
         return true;
     }
 

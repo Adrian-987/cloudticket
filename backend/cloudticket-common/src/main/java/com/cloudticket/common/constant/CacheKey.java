@@ -40,4 +40,8 @@ public final class CacheKey {
     public static final  String HOT_POST = PREFIX + "hot:posts";
 
     public static final String SIGN = PREFIX + "sign:";
+
+    public static final String UV_SHOW=PREFIX+"uv:show:";
+
+    public static final String UV_DAU=PREFIX+"uv:dau:";
 }

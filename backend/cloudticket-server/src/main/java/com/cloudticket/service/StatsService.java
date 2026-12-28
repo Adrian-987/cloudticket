@@ -1,8 +1,6 @@
 package com.cloudticket.service;
 
-import com.cloudticket.pojo.vo.StatsOverviewVO;
-import com.cloudticket.pojo.vo.StatsTopItemVO;
-import com.cloudticket.pojo.vo.StatsTrendItemVO;
+import com.cloudticket.pojo.vo.*;
 
 import java.util.List;
 

@@ -2,12 +2,15 @@ package com.cloudticket.controller.user;
 
 import com.alibaba.csp.sentinel.annotation.SentinelResource;
 import com.alibaba.csp.sentinel.slots.block.BlockException;
+import com.cloudticket.auth.StpUserUtil;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.PageResult;
 import com.cloudticket.common.result.Result;
 import com.cloudticket.pojo.dto.UserShowPageQuery;
 import com.cloudticket.pojo.vo.*;
 import com.cloudticket.service.ShowService;
+import com.cloudticket.service.UvService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,6 +23,9 @@ public class UserShowController {
 
     @Autowired
     ShowService showService;
+
+    @Autowired
+    UvService uvService;
 
     /** 演出分类列表（游客可看，免登录） */
     @GetMapping("/shows/category-list")
@@ -35,7 +41,15 @@ public class UserShowController {
 
     /** 演出详情（静态内容，游客可看） */
     @GetMapping("/shows/{id}")
-    public Result<UserShowDetailVO> showDetail(@PathVariable Long id) {
+    public Result<UserShowDetailVO> showDetail(@PathVariable Long id, HttpServletRequest request) {
+
+        //演出的uv统计
+        Long userId=null;
+        if (StpUserUtil.stpLogic.isLogin()){
+            userId=StpUserUtil.stpLogic.getLoginIdAsLong();
+        }
+        uvService.recordShowUV(id,userId,getClientIp(request));
+
         UserShowDetailVO data = showService.showUserDetail(id);
         return Result.success(data);
     }
@@ -69,5 +83,17 @@ public class UserShowController {
     public Result<Void> cancelRemind(@PathVariable Long showId) {
         showService.cancelRemind(showId);
         return Result.success();
+    }
+
+    private String getClientIp(HttpServletRequest request) {
+        String xff = request.getHeader("X-Forwarded-For");     // 经过 Nginx 代理时，真实 IP 在这里
+        if (xff != null && !xff.isBlank()) {
+            for (String ip : xff.split(",")) {
+                if (!ip.isBlank() && !"unknown".equalsIgnoreCase(ip.trim())) {
+                    return ip.trim();
+                }
+            }
+        }
+        return request.getRemoteAddr();                        // 直连时直接用这个
     }
 }

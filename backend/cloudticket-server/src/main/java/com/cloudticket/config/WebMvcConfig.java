@@ -7,6 +7,8 @@ import com.cloudticket.auth.StpMerchantUtil;
 import com.cloudticket.auth.StpUserUtil;
 import com.cloudticket.handler.SentinelBlockHandler;
 import com.cloudticket.interceptor.SaAuthInterceptor;
+import com.cloudticket.service.UvService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -17,6 +19,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
 
+    @Autowired
+    UvService uvService;
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
 
@@ -24,7 +29,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         config.setBlockExceptionHandler(new SentinelBlockHandler());
         registry.addInterceptor(new SentinelWebInterceptor(config)).addPathPatterns("/**");
 
-        registry.addInterceptor(new SaAuthInterceptor(StpUserUtil.stpLogic))
+        registry.addInterceptor(new SaAuthInterceptor(StpUserUtil.stpLogic, uvService::recordDau))
                 .addPathPatterns("/user/**")
                 .excludePathPatterns("/user/auth/login", "/user/auth/register",
                         "/user/shows/*", "/user/sessions/**", "/user/pay/notify");
