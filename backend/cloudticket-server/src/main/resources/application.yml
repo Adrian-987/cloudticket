@@ -47,16 +47,6 @@ knife4j:
 cloudticket:
   ticket:
     secret: ${cloudticket.ticket.secret}   # 票码 HMAC-SHA256 密钥（≥32 字符，仅服务端持有）
-  jwt:
-    user:
-      secret: ${cloudticket.jwt.user.secret}
-      ttl-hours: 168        # 用户端 7 天
-    merchant:
-      secret: ${cloudticket.jwt.merchant.secret}
-      ttl-hours: 360        # 主办方 15 天
-    admin:
-      secret: ${cloudticket.jwt.admin.secret}
-      ttl-hours: 24         # 平台 1 天
 rocketmq:
   name-server: 127.0.0.1:9876        # 不敏感，直接写（不用占位符）
   producer:
@@ -72,3 +62,15 @@ ck:
     return-url: ${ck.alipay.return-url}
   pay:
     provider: alipay   # mock / alipay
+sa-token:
+  token-name: Authorization   # 请求头名，对齐前端（同时是 Redis key 前缀，见下方说明）
+  timeout: 604800             # 兜底 7 天，各端登录时用 SaLoginParameter 覆盖
+  active-timeout: -1          # 兜底不启用活跃过期，各端登录时用 SaLoginParameter 覆盖
+  dynamic-active-timeout: true   # 必须开启，否则各端登录传入的 activeTimeout 会被忽略
+  is-concurrent: true         # 允许多端同时登录
+  is-share: false             # 每次登录新建 token
+  token-style: uuid
+  is-read-cookie: false       # 纯前后端分离，不从 Cookie 读
+  is-read-header: true
+  is-print: false
+  is-log: false

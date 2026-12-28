@@ -8,13 +8,12 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudticket.annotation.Audit;
+import com.cloudticket.auth.StpUserUtil;
 import com.cloudticket.common.constant.AuditConstant;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.PageResult;
-import com.cloudticket.common.util.JwtUtil;
 import com.cloudticket.common.util.PasswordUtil;
-import com.cloudticket.config.JwtProperties;
 import com.cloudticket.mapper.OrderMapper;
 import com.cloudticket.mapper.UserMapper;
 import com.cloudticket.pojo.dto.UserLoginDTO;
@@ -41,9 +40,6 @@ import java.util.Map;
 @Slf4j
 @Service
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService{
-
-    @Autowired
-    private  JwtProperties jwtProperties;
 
     @Autowired
     private UserMapper userMapper;
@@ -73,16 +69,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         } catch (DuplicateKeyException e) {//接受指定的重复异常
             throw new BaseException("该手机号已注册");
         }
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("userId", user.getId());
-
-        String token = JwtUtil.createToken(
-                claims,
-                jwtProperties.getUser().getSecret(),
-                jwtProperties.getUser().getTtlHours());
+        StpUserUtil.login(user.getId());
         log.info("用户注册 userId={} phone={}", user.getId(), DesensitizedUtil.mobilePhone(phone));
         return UserRegisterVO.builder()
-                .token(token)
+                .token(StpUserUtil.getTokenValue())
                 .nickname(userRegisterDTO.getNickname())
                 .userId(user.getId())
                 .build();
@@ -102,16 +92,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             if(EnableStatus.of(one.getStatus())==EnableStatus.DISABLED){
                 throw new BaseException("该账号已被禁用");
             }
-            Map<String,Object> claims=new HashMap<>();
-            claims.put("userId",one.getId());
-            String token=JwtUtil.createToken(claims,
-                    jwtProperties.getUser().getSecret(),
-                    jwtProperties.getUser().getTtlHours());
+            StpUserUtil.login(one.getId());
             log.info("用户登录成功 userId={} phone={}", one.getId(), DesensitizedUtil.mobilePhone(userLoginDTO.getPhone()));
             return UserLoginVO.builder()
                     .nickname(one.getNickname())
                     .userId(one.getId())
-                    .token(token)
+                    .token(StpUserUtil.getTokenValue())
                     .vipLevel(one.getVipLevel())
                     .build();
         } catch (BaseException e) {

@@ -5,13 +5,12 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cloudticket.annotation.Audit;
+import com.cloudticket.auth.StpMerchantUtil;
 import com.cloudticket.common.constant.AuditConstant;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.PageResult;
-import com.cloudticket.common.util.JwtUtil;
 import com.cloudticket.common.util.PasswordUtil;
-import com.cloudticket.config.JwtProperties;
 import com.cloudticket.mapper.MerchantMapper;
 import com.cloudticket.pojo.dto.MerchantAuditDTO;
 import com.cloudticket.pojo.dto.MerchantLoginDTO;
@@ -23,21 +22,15 @@ import com.cloudticket.pojo.vo.MerchantInfoVO;
 import com.cloudticket.pojo.vo.MerchantLoginVO;
 import com.cloudticket.service.MerchantService;
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import cn.hutool.core.util.DesensitizedUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Slf4j
 @Service
 public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> implements MerchantService {
 
-    @Autowired
-    private JwtProperties jwtProperties;
 
     @Override
     public MerchantLoginVO merchantLogin(MerchantLoginDTO merchantLoginDTO) {
@@ -64,15 +57,11 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
                 throw new BaseException("账号状态异常，无法登录");
             }
 
-            Map<String,Object> claims=new HashMap<>();
-            claims.put("merchantId",one.getId());
-            String token= JwtUtil.createToken(claims,
-                    jwtProperties.getMerchant().getSecret(),
-                    jwtProperties.getMerchant().getTtlHours());
+            StpMerchantUtil.login(one.getId());
             log.info("主办方登录成功 merchantId={} phone={}",
                     one.getId(), DesensitizedUtil.mobilePhone(merchantLoginDTO.getPhone()));
             return MerchantLoginVO.builder()
-                    .token(token)
+                    .token(StpMerchantUtil.getTokenValue())
                     .merchantId(one.getId())
                     .name(one.getName())
                     .status(one.getStatus())

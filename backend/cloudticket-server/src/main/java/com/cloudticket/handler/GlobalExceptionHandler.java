@@ -1,5 +1,6 @@
 package com.cloudticket.handler;
 
+import cn.dev33.satoken.exception.NotLoginException;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.Result;
@@ -69,5 +70,19 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Result<Void> handleNoResource(NoResourceFoundException e) {
         return Result.error("接口不存在");
+    }
+
+    @ExceptionHandler(NotLoginException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public Result<Void> notLoginHandle(NotLoginException e){
+        String msg=switch (e.getType()) {
+            case NotLoginException.NOT_TOKEN, NotLoginException.INVALID_TOKEN -> "请先登录";
+            case NotLoginException.TOKEN_TIMEOUT -> "登录已过期，请重新登录";
+            case NotLoginException.TOKEN_FREEZE -> "长时间未操作，请重新登录";
+            case NotLoginException.BE_REPLACED   -> "账号已在其它设备登录，请重新登录";
+            case NotLoginException.KICK_OUT      -> "您已被强制下线，请重新登录";
+            default -> "请先登录";
+        };
+        return Result.error(msg);
     }
 }

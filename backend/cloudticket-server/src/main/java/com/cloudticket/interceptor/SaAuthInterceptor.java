@@ -1,0 +1,35 @@
+package com.cloudticket.interceptor;
+
+import cn.dev33.satoken.stp.StpLogic;
+import com.cloudticket.common.context.BaseContext;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+public class SaAuthInterceptor implements HandlerInterceptor {
+
+    private final StpLogic stpLogic;
+
+    public SaAuthInterceptor(StpLogic stpLogic){
+        this.stpLogic=stpLogic;
+    }
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        if (!(handler instanceof HandlerMethod)) {
+            return true;                       // 静态资源等非 Controller 直接放行（沿用原逻辑）
+        }
+        stpLogic.checkLogin();                 // 失败抛 NotLoginException，全局异常处理器接
+        BaseContext.setCurrentId(stpLogic.getLoginIdAsLong());
+        return true;
+    }
+
+    @Override
+    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, @Nullable Exception ex) throws Exception {
+
+        BaseContext.removeCurrentId();         // 必须清，防 TOMCAT 线程复用串号
+
+    }
+}

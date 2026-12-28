@@ -1,5 +1,6 @@
 package com.cloudticket.controller.user;
 
+import com.cloudticket.auth.StpUserUtil;
 import com.cloudticket.common.result.Result;
 import com.cloudticket.pojo.dto.UserLoginDTO;
 import com.cloudticket.pojo.dto.UserRegisterDTO;
@@ -42,4 +43,9 @@ public class UserController {
     }
 
 
+    @PostMapping("/auth/logout")
+    public Result<Void> logout() {
+        StpUserUtil.stpLogic.logout();      // 只注销当前 token，其他设备不受影响
+        return Result.success();
+    }
 }

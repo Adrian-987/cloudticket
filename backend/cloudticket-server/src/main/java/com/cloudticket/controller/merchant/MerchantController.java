@@ -1,5 +1,6 @@
 package com.cloudticket.controller.merchant;
 
+import com.cloudticket.auth.StpMerchantUtil;
 import com.cloudticket.common.result.Result;
 import com.cloudticket.pojo.dto.MerchantLoginDTO;
 import com.cloudticket.pojo.vo.MerchantInfoVO;
@@ -29,5 +30,11 @@ public class MerchantController {
     public Result<MerchantInfoVO> merchantInfo(){
         MerchantInfoVO merchantInfoVO=merchantService.merchantInfo();
         return Result.success(merchantInfoVO);
+    }
+
+    @PostMapping("/auth/logout")
+    public Result<Void> logout() {
+        StpMerchantUtil.stpLogic.logout();   // 只注销当前 token，其他设备不受影响
+        return Result.success();
     }
 }

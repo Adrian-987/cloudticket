@@ -1,5 +1,6 @@
 package com.cloudticket.controller.admin;
 
+import com.cloudticket.auth.StpAdminUtil;
 import com.cloudticket.common.result.Result;
 import com.cloudticket.pojo.dto.AdminLoginDTO;
 import com.cloudticket.pojo.vo.AdminInfoVO;
@@ -29,5 +30,11 @@ public class AdminController {
     public Result<AdminInfoVO> adminInfo(){
         AdminInfoVO adminInfoVO=adminService.adminInfo();
         return Result.success(adminInfoVO);
+    }
+
+    @PostMapping("/auth/logout")
+    public Result<Void> logout() {
+        StpAdminUtil.stpLogic.logout();      // 只注销当前 token，其他设备不受影响
+        return Result.success();
     }
 }

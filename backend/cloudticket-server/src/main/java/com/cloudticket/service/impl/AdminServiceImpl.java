@@ -1,11 +1,10 @@
 package com.cloudticket.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.cloudticket.auth.StpAdminUtil;
 import com.cloudticket.common.context.BaseContext;
 import com.cloudticket.common.exception.BaseException;
-import com.cloudticket.common.util.JwtUtil;
 import com.cloudticket.common.util.PasswordUtil;
-import com.cloudticket.config.JwtProperties;
 import com.cloudticket.mapper.AdminMapper;
 import com.cloudticket.pojo.dto.AdminLoginDTO;
 import com.cloudticket.pojo.entity.Admin;
@@ -25,9 +24,6 @@ import java.util.Map;
 @Service
 public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements AdminService {
 
-    @Autowired
-    JwtProperties jwtProperties;
-
     @Override
     public AdminLoginVO adminLogin(AdminLoginDTO adminLoginDTO) {
         try {
@@ -42,14 +38,10 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
             if (EnableStatus.of(one.getStatus()) == EnableStatus.DISABLED) {
                 throw new BaseException("账号已被禁用");
             }
-            Map<String,Object> claims=new HashMap<>();
-            claims.put("adminId",one.getId());
-            String token= JwtUtil.createToken(claims,
-                    jwtProperties.getAdmin().getSecret(),
-                    jwtProperties.getAdmin().getTtlHours());
+            StpAdminUtil.login(one.getId());
             log.info("平台登录成功 adminId={} username={}", one.getId(), adminLoginDTO.getUsername());
             return AdminLoginVO.builder()
-                    .token(token)
+                    .token(StpAdminUtil.getTokenValue())
                     .realName(one.getRealName())
                     .adminId(one.getId())
                     .build();

@@ -1,9 +1,6 @@
 package com.cloudticket.interceptor;
 
-import com.cloudticket.common.util.JwtUtil;
-import com.cloudticket.config.JwtProperties;
-import io.jsonwebtoken.Claims;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.cloudticket.auth.StpMerchantUtil;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.stereotype.Component;
@@ -16,9 +13,6 @@ import java.util.Map;
 @Component
 public class MerchantHandshakeInterceptor implements HandshakeInterceptor {
 
-    @Autowired
-    JwtProperties jwtProperties;
-
     @Override
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler wsHandler, Map<String, Object> attributes) throws Exception {
         // 浏览器 WebSocket 不能设 header → token 只能放 query：?token=xxx
@@ -28,13 +22,12 @@ public class MerchantHandshakeInterceptor implements HandshakeInterceptor {
             return false;
         }
         try {
-            // 用商户密钥校验，取 claim merchantId（复用项目 JwtUtil）
-            Claims claims = JwtUtil.parse(token, jwtProperties.getMerchant().getSecret());
-            Object obj = claims.get("merchantId");
-            if (!(obj instanceof Number number)) {
-                return false;                       // claim 不存在或类型不对 → 拒绝
+            Object obj = StpMerchantUtil.stpLogic.getLoginIdByToken(token);
+            if (obj == null) {
+                return false;                       // token 无效/过期/被冻结 → 拒绝
             }
-            Long merchantId = number.longValue();    // JSON 数字可能是 Integer，统一用 longValue
+            // Sa-Token 从 Redis 读出的 loginId 是字符串，统一转 long
+            Long merchantId = Long.parseLong(obj.toString());
             attributes.put("merchantId", merchantId);
             return true;
         } catch (Exception e) {
