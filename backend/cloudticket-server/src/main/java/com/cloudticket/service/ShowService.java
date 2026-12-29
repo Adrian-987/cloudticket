@@ -2,10 +2,7 @@ package com.cloudticket.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cloudticket.common.result.PageResult;
-import com.cloudticket.pojo.dto.AdminShowAuditDTO;
-import com.cloudticket.pojo.dto.MerchantShowSaveDTO;
-import com.cloudticket.pojo.dto.ShowPageQuery;
-import com.cloudticket.pojo.dto.UserShowPageQuery;
+import com.cloudticket.pojo.dto.*;
 import com.cloudticket.pojo.entity.ShowInfo;
 import com.cloudticket.pojo.vo.*;
 import jakarta.validation.Valid;
@@ -54,4 +51,6 @@ public interface ShowService extends IService<ShowInfo> {
     void onSaleShow(Long id);
 
     void deleteShow(Long id);
+
+    PageResult<UserShowNearbyVO> showNearby(UserShowNearbyQuery query);
 }

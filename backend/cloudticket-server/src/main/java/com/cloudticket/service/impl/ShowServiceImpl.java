@@ -24,6 +24,7 @@ import com.cloudticket.pojo.enums.ShowCategory;
 import com.cloudticket.pojo.enums.ShowStatus;
 import com.cloudticket.pojo.vo.*;
 import com.cloudticket.service.ShowService;
+import com.cloudticket.service.VenueGEOService;
 import com.cloudticket.service.VenueService;
 import com.cloudticket.task.SessionStockLoader;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -37,12 +38,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.endpoint.Show;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -55,6 +58,10 @@ import java.util.stream.Collectors;
 @Service
 @Slf4j
 public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> implements ShowService {
+
+    private static final String SORT_DISTANCE="distance";
+
+    private static final String SORT_SALES="sales";
 
     @Autowired
     RedissonClient redissonClient;
@@ -95,9 +102,16 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
     VenueService venueService;
 
     @Autowired
+    VenueGEOService venueGEOService;
+
+    @Autowired
     SessionStockLoader sessionStockLoader;
+
     @Autowired
     private OrderMapper orderMapper;
+
+    @Autowired
+    StringRedisTemplate stringRedisTemplate;
 
     @Override
     public PageResult<AdminShowVO> showAdminPage(ShowPageQuery showPageQuery) {
@@ -629,6 +643,60 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
         }
         evictDetailCache(id);//长缓存,演出信息
         log.info("演出删除 showId={} merchantId={} sessionCount={}", id, merchantId, sessionIds.size());
+    }
+
+    @Override
+    public PageResult<UserShowNearbyVO> showNearby(UserShowNearbyQuery query) {
+        //校验参数和补充
+        BigDecimal lat = query.getLat();
+        BigDecimal lng=query.getLng();
+        if (lat==null||lng==null){
+            throw new BaseException("经纬度不能为空");
+        }
+        if (lng.abs().compareTo(BigDecimal.valueOf(180)) > 0
+                || lat.abs().compareTo(BigDecimal.valueOf(90)) > 0) {
+            throw new BaseException("经纬度不合法");
+        }
+        BigDecimal radiusKm = query.getRadiusKm()==null?BigDecimal.valueOf(20):query.getRadiusKm();
+        if (radiusKm.compareTo(BigDecimal.ONE)<0||radiusKm.compareTo(BigDecimal.valueOf(100))>0){
+            throw new BaseException("查询半径须在1~100公里之间");
+        }
+        String sort = query.getSort();
+        boolean sortByDistance ;
+        if (StrUtil.isBlank(sort) || SORT_DISTANCE.equals(sort)) {
+            sortByDistance = true;
+        } else if (SORT_SALES.equals(sort)) {
+            sortByDistance = false;
+        } else {
+            throw new BaseException("排序方式不合法");
+        }
+        int pageNum = (query.getPageNum() == null || query.getPageNum() < 1) ? 1 : query.getPageNum();
+        int pageSize = (query.getPageSize() == null || query.getPageSize() < 1)
+                ? 10 : Math.min(query.getPageSize(), 100);
+        //查redis得到距离和id对象
+        List<VenueGEOService.VenueDistance> list=new ArrayList<>();
+        try {
+            list = venueGEOService.searchVenues(lng, lat, radiusKm, 200);
+        }catch (Exception e) {
+            log.warn("附近演出 GEO 查询失败 lng={} lat={} radiusKm={}", lng, lat, radiusKm, e);
+            throw new BaseException("附近演出暂不可用");
+        }
+        if (list.isEmpty()) {
+            return PageResult.of(0, List.of());
+        }
+        //转化查询数据库
+        List<Long> ids=list.stream().map(VenueGEOService.VenueDistance::venueId).toList();
+        Map<Long,BigDecimal>map=list.stream().collect(Collectors.toMap(VenueGEOService.VenueDistance::venueId, VenueGEOService.VenueDistance::distanceKm));
+        Page<UserShowNearbyVO> page=new Page<>(pageNum,pageSize);
+        showInfoMapper.selectUserShowNearBy(page,ids,query.getCategory(),sortByDistance);
+        //返回信息
+        List<UserShowNearbyVO> list1=page.getRecords().stream().map(vo->{
+            vo.setCategoryDesc(ShowCategory.of(vo.getCategory()).getLabel());
+            vo.setStatusDesc(ShowStatus.of(vo.getStatus()).getUserDesc());
+            vo.setDistanceKm(map.get(vo.getVenueId()));
+            return vo;
+        }).toList();
+        return new PageResult<>((int)page.getTotal(),list1);
     }
 
     @Override

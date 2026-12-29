@@ -6,6 +6,7 @@ import com.cloudticket.auth.StpUserUtil;
 import com.cloudticket.common.exception.BaseException;
 import com.cloudticket.common.result.PageResult;
 import com.cloudticket.common.result.Result;
+import com.cloudticket.pojo.dto.UserShowNearbyQuery;
 import com.cloudticket.pojo.dto.UserShowPageQuery;
 import com.cloudticket.pojo.vo.*;
 import com.cloudticket.service.ShowService;
@@ -83,6 +84,12 @@ public class UserShowController {
     public Result<Void> cancelRemind(@PathVariable Long showId) {
         showService.cancelRemind(showId);
         return Result.success();
+    }
+
+    /** 附近演出（免登录：/user/shows/* 白名单已覆盖） */
+    @GetMapping("/shows/nearby")
+    public Result<PageResult<UserShowNearbyVO>> showNearby(UserShowNearbyQuery query) {
+        return Result.success(showService.showNearby(query));
     }
 
     private String getClientIp(HttpServletRequest request) {

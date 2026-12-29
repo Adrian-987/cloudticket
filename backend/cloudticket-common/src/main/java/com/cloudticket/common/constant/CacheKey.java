@@ -44,4 +44,6 @@ public final class CacheKey {
     public static final String UV_SHOW=PREFIX+"uv:show:";
 
     public static final String UV_DAU=PREFIX+"uv:dau:";
+
+    public static final String GEO_VENUE = PREFIX + "geo:venues";
 }

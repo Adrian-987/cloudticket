@@ -15,6 +15,7 @@ import com.cloudticket.pojo.entity.Venue;
 import com.cloudticket.pojo.vo.IdVO;
 import com.cloudticket.pojo.vo.AdminVenueVO;
 import com.cloudticket.pojo.vo.VenueVO;
+import com.cloudticket.service.VenueGEOService;
 import com.cloudticket.service.VenueService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,9 @@ public class VenueServiceImpl extends ServiceImpl<VenueMapper, Venue>implements 
 
     @Autowired
     VenueMapper venueMapper;
+
+    @Autowired
+    VenueGEOService venueGEOService;
 
     @Override
     public PageResult<VenueVO> venuePageQuery(AdminVenuePageQuery venuePageQuery) {
@@ -65,6 +69,7 @@ public class VenueServiceImpl extends ServiceImpl<VenueMapper, Venue>implements 
         } catch (DuplicateKeyException e) {
             throw new BaseException("该场馆已存在");
         }
+        venueGEOService.addVenue(venue.getId(),venue.getLng(),venue.getLat());
         return new IdVO(venue.getId());
     }
 
@@ -87,7 +92,15 @@ public class VenueServiceImpl extends ServiceImpl<VenueMapper, Venue>implements 
         } catch (DuplicateKeyException e) {
             throw new BaseException("修改失败,请重新尝试");
         }
-        if (!success) throw new BaseException("场馆不存在");
+        if (!success){
+            throw new BaseException("场馆不存在");
+        }
+        Venue venue1=getById(id);
+        if (venue1!=null&&venue1.getLat()!=null&&venue1.getLng()!=null){
+            venueGEOService.addVenue(id,venue1.getLng(),venue1.getLat());
+        }else {
+            venueGEOService.removeVenue(id);
+        }
     }
 
     @Override
@@ -100,6 +113,7 @@ public class VenueServiceImpl extends ServiceImpl<VenueMapper, Venue>implements 
         if(!ok){
             throw new BaseException("场馆不存在");
         }
+        venueGEOService.removeVenue(id);
     }
 
     @Override

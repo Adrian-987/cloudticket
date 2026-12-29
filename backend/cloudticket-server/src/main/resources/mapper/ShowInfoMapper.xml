@@ -102,6 +102,35 @@
                     #{id}
                 </foreach>)
     </select>
+    <select id="selectUserShowNearBy" resultType="com.cloudticket.pojo.vo.UserShowNearbyVO">
+        SELECT s.id, s.title,
+        s .category, s.cover_url,
+        s.status,
+        s.venue_id AS venueId,
+        v.name AS venueName,
+        v.city,
+        (SELECT MIN(tc.price) FROM ticket_category tc WHERE tc.show_id = s.id) AS minPrice
+        FROM show_info s
+        LEFT JOIN venue v ON s.venue_id = v.id
+        WHERE s.status IN (3, 4)
+        AND s.venue_id IN
+        <foreach collection="ids" item="vid" open="(" separator="," close=")">
+            #{vid}
+        </foreach>
+        <if test="category != null">
+            AND s.category = #{category}
+        </if>
+        <choose>
+            <when test="sortByDistance">
+                ORDER BY FIELD(s.venue_id,
+                <foreach collection="ids" item="vid" separator=",">#{vid}</foreach>),
+                s.sold_count DESC, s.id DESC
+            </when>
+            <otherwise>
+                ORDER BY s.sold_count DESC, s.id DESC
+            </otherwise>
+        </choose>
+    </select>
 
     <!-- ③ 有场次销售中 → 销售中（3 审核通过 → 4 销售中） -->
     <update id="startSale">

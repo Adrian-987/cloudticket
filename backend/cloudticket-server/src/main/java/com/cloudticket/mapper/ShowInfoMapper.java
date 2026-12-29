@@ -33,4 +33,9 @@ public interface ShowInfoMapper extends BaseMapper<ShowInfo> {
     int endShow();
 
     List<UserShowVO> selectUserShowsByIds(List<Long> ids);
+
+    IPage<UserShowNearbyVO> selectUserShowNearBy(Page<UserShowNearbyVO> page,
+                                                 @Param("ids") List<Long> ids,
+                                                 @Param("category") Integer category,
+                                                 @Param("sortByDistance") boolean sortByDistance);
 }
