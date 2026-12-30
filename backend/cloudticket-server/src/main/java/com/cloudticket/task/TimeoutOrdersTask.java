@@ -24,10 +24,10 @@ public class TimeoutOrdersTask {
     public void TimeoutOrders(){
         List<Orders> list = orderService.list(Wrappers.lambdaQuery(Orders.class)
                 .eq(Orders::getStatus, OrderStatus.WAIT_PAY.getCode())
-                .lt(Orders::getExpireTime, LocalDateTime.now()));
+                .lt(Orders::getExpireTime, LocalDateTime.now().minusSeconds(10)));
         list.forEach(orders -> {
             try {
-                orderService.doCancel(orders);
+                orderService.cancelTimeout(orders.getOrderNo());
             } catch (Exception e) {
                 log.error("超时取消失败 orderNo={}", orders.getOrderNo(), e);   // 单个失败不影响其他
             }

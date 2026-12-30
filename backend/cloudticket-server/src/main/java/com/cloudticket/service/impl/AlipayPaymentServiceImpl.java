@@ -4,9 +4,9 @@ import com.alibaba.fastjson.JSONObject;
 import com.alipay.api.AlipayApiException;
 import com.alipay.api.AlipayClient;
 import com.alipay.api.internal.util.AlipaySignature;
-import com.alipay.api.request.AlipayAcquireRefundRequest;
-import com.alipay.api.request.AlipayTradePagePayRequest;
-import com.alipay.api.request.AlipayTradeRefundRequest;
+import com.alipay.api.request.*;
+import com.alipay.api.response.AlipayTradeCloseResponse;
+import com.alipay.api.response.AlipayTradeQueryResponse;
 import com.alipay.api.response.AlipayTradeRefundResponse;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 @Slf4j
@@ -40,7 +41,11 @@ public class AlipayPaymentServiceImpl implements PaymentService {
     private static final String SUCCESS="success";
     private static final String TRADE_STATUS_SUCCESS="TRADE_SUCCESS";
     private static final String TRADE_STATUS_FINISHED="TRADE_FINISHED";
+    private static final String TRADE_NOT_EXIST = "ACQ.TRADE_NOT_EXIST";
+    private static final String TRADE_WAIT = "WAIT_BUYER_PAY";
+    private static final String TRADE_CLOSED = "TRADE_CLOSED";
     private static final String REFUND_CODE="10000";
+    private static final String SUCCESS_CODE = "10000";
 
 
     @Autowired
@@ -63,7 +68,7 @@ public class AlipayPaymentServiceImpl implements PaymentService {
         if (order.getStatus() != OrderStatus.WAIT_PAY.getCode()) {
             throw new BaseException("该订单状态已变化");
         }
-        if (order.getExpireTime().isBefore(LocalDateTime.now())) {
+        if (!order.getExpireTime().isAfter(LocalDateTime.now())) {
             throw new BaseException("该订单已过期");
         }
 
@@ -77,6 +82,8 @@ public class AlipayPaymentServiceImpl implements PaymentService {
         biz.put("total_amount", order.getPayAmount().toPlainString()); // 元，两位小数
         biz.put("subject", "演出票-" + orderNo);
         biz.put("product_code", "FAST_INSTANT_TRADE_PAY");         // 网页支付固定值
+        biz.put("time_expire", order.getExpireTime()
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));   //支付截止时间
         req.setBizContent(biz.toJSONString());
 
         try {
@@ -151,6 +158,55 @@ public class AlipayPaymentServiceImpl implements PaymentService {
 
     }
 
+    @Override
+    public boolean tryCloseTrade(String orderNo) {
+        try {
+            AlipayTradeQueryRequest request=new AlipayTradeQueryRequest();
+            JSONObject jsonObject=new JSONObject();
+            jsonObject.put("out_trade_no", orderNo);
+            request.setBizContent(jsonObject.toJSONString());
+            AlipayTradeQueryResponse response=alipayClient.execute(request);
+            if (!SUCCESS_CODE.equals(response.getCode())){
+                if (TRADE_NOT_EXIST.equals(response.getSubCode())) {
+                    // 仅用于已经超过支付截止时间和缓冲期的订单,此类订单如果没查到,可以直接取消
+                    return true;
+                }
+
+                log.warn("支付宝查单失败 orderNo={} subCode={}",
+                        orderNo, response.getSubCode());
+
+                return false;
+            }
+            String status=response.getTradeStatus();
+            if (TRADE_STATUS_FINISHED.equals(status)||TRADE_STATUS_SUCCESS.equals(status)){
+                return false;
+            }
+            if (TRADE_CLOSED.equals(status)){
+                return response.getSendPayDate()==null;
+            }
+            if (!TRADE_WAIT.equals(status)){
+                return false;
+            }
+            AlipayTradeCloseRequest closeRequest =
+                    new AlipayTradeCloseRequest();
+
+            closeRequest.setBizContent(jsonObject.toJSONString());
+
+            AlipayTradeCloseResponse closeResponse =
+                    alipayClient.execute(closeRequest);
+
+            if (!SUCCESS_CODE.equals(closeResponse.getCode())) {
+                log.warn("支付宝关单失败 orderNo={} subCode={}",
+                        orderNo, closeResponse.getSubCode());
+                return false;
+            }
+            return true;
+
+        }catch (AlipayApiException e){
+            log.error("支付宝查单或关单异常 orderNo={}", orderNo, e);
+            return false;
+        }
+    }
 
 
 }

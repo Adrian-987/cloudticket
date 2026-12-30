@@ -39,7 +39,7 @@ public class OrderCreateConsumer extends AbstractMqConsumer{
         mqProducer.sendDelay("cloudticket-order:CANCEL",              // ← topic:tag
                 Map.of("orderNo", body.getOrderNo()),
                 body.getOrderNo(),
-                15 * 60);
+                15 * 60+10);
 
     }
 

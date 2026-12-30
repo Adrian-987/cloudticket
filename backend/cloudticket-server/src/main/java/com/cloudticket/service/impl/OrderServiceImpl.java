@@ -20,17 +20,16 @@ import com.cloudticket.pojo.entity.*;
 import com.cloudticket.pojo.enums.*;
 import com.cloudticket.pojo.vo.*;
 import com.cloudticket.rocketmq.MqProducer;
-import com.cloudticket.service.LocalMessageService;
-import com.cloudticket.service.OrderService;
-import com.cloudticket.service.StockService;
-import com.cloudticket.service.UserCouponService;
+import com.cloudticket.service.*;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -102,6 +101,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
 
     @Autowired
     UserCouponMapper userCouponMapper;
+
+    @Autowired
+    @Lazy
+    PaymentService paymentService;
+
+    @Autowired
+    TransactionTemplate transactionTemplate;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -666,7 +672,6 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void cancelTimeout(String orderNo) {
         Orders orders=getOne(Wrappers.lambdaQuery(Orders.class).eq(Orders::getOrderNo,orderNo));
         if (orders==null){
@@ -677,7 +682,16 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             log.warn("该订单状态已发生改变,无需取消 orderNo={}",orderNo);
             return;
         }
-        doCancel(orders);
+        if (LocalDateTime.now().isBefore(orders.getExpireTime().plusSeconds(10))){
+            return;
+        }
+        if(!paymentService.tryCloseTrade(orderNo)){
+            return;
+        }
+        //加上部分事务,防止阿里云支付进入事务
+        transactionTemplate.executeWithoutResult(transactionStatus -> {
+            doCancel(orders);
+        });
 
     }
 

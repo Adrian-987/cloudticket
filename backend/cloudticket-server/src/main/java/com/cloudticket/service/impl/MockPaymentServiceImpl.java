@@ -69,4 +69,9 @@ public class MockPaymentServiceImpl implements PaymentService {
         log.info("[MOCK] 退款成功 orderNo={} refundNo={} amount={} reason={}",
                 orders.getOrderNo(), refund.getRefundNo(), amount, reason);
     }
+
+    @Override
+    public boolean tryCloseTrade(String orderNo) {
+        return true;
+    }
 }

@@ -18,4 +18,6 @@ public interface PaymentService {
      * 参数就是支付宝退款 API 的 4 个必填项，不多不少。
      */
     void refund(Orders orders, Refund refund, BigDecimal amount, String reason);
+
+    boolean tryCloseTrade(String orderNo);
 }
