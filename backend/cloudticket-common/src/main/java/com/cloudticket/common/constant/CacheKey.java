@@ -46,4 +46,7 @@ public final class CacheKey {
     public static final String UV_DAU=PREFIX+"uv:dau:";
 
     public static final String GEO_VENUE = PREFIX + "geo:venues";
+
+    // 订单创建与库存对账互斥锁
+    public static final String ORDER_LOCK = PREFIX + "lock:order:";
 }
