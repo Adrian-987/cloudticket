@@ -32,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -70,6 +71,9 @@ public class RefundServiceImpl extends ServiceImpl<RefundMapper, Refund>  implem
 
     @Autowired
     RefundSettlementService refundSettlementService;
+
+    @Autowired
+    TransactionTemplate transactionTemplate;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -158,24 +162,39 @@ public class RefundServiceImpl extends ServiceImpl<RefundMapper, Refund>  implem
         if (refund.getStatus()!=RefundStatus.WAIT_AUDIT.getCode()){
             throw new BaseException("该退票单已处理");
         }
-        //2.修改退款表数据库
-        int newStatus=0;
-        if (agree){
-            newStatus=RefundStatus.REFUNDING.getCode();
-        }else {
-            newStatus=RefundStatus.REJECTED.getCode();
-        }
-        //3.调用支付宝退款
-        boolean cas = update(new LambdaUpdateWrapper<Refund>()
-                .eq(Refund::getId, id)
-                .eq(Refund::getStatus, RefundStatus.WAIT_AUDIT.getCode())    // ★ 只从 0 出发
-                .set(Refund::getStatus, newStatus)
-                .set(Refund::getAuditBy, merchantId)
-                .set(Refund::getAuditTime, LocalDateTime.now())
-                .set(Refund::getAuditRemark, remark));
-        if (!cas){
-            throw new BaseException("该订单已被处理");
-        }
+        transactionTemplate.executeWithoutResult(status->{
+            //2.修改退款表数据库
+            int newStatus=0;
+            if (agree){
+                newStatus=RefundStatus.REFUNDING.getCode();
+            }else {
+                newStatus=RefundStatus.REJECTED.getCode();
+            }
+
+            boolean cas = update(new LambdaUpdateWrapper<Refund>()
+                    .eq(Refund::getId, id)
+                    .eq(Refund::getStatus, RefundStatus.WAIT_AUDIT.getCode())    // ★ 只从 0 出发
+                    .set(Refund::getStatus, newStatus)
+                    .set(Refund::getAuditBy, merchantId)
+                    .set(Refund::getAuditTime, LocalDateTime.now())
+                    .set(Refund::getAuditRemark, remark)
+                    .set(agree, Refund::getNextRetryTime, LocalDateTime.now().plusMinutes(1))
+                    );
+            if (!cas){
+                throw new BaseException("该订单已被处理");
+            }
+            // 订单进入退款中：2已出票 / 1已支付 → 6退款中（CAS，防并发）
+            if (agree) {
+                int o = orderMapper.update(null, new LambdaUpdateWrapper<Orders>()
+                        .eq(Orders::getId, order.getId())
+                        .in(Orders::getStatus, OrderStatus.PAID.getCode(), OrderStatus.ISSUED.getCode())
+                        .set(Orders::getStatus, OrderStatus.REFUNDING.getCode()));
+                if (o == 0) {
+                    throw new BaseException("订单状态已变化");
+                }
+            }
+        });
+
         if(!agree){
             return RefundAuditVO.builder()
                     .refundNo(refund.getRefundNo())
@@ -183,14 +202,7 @@ public class RefundServiceImpl extends ServiceImpl<RefundMapper, Refund>  implem
                     .statusDesc(RefundStatus.REJECTED.getDesc())
                     .build();
         }
-        // 订单进入退款中：2已出票 / 1已支付 → 6退款中（CAS，防并发）
-        int o = orderMapper.update(null, new LambdaUpdateWrapper<Orders>()
-                .eq(Orders::getId, order.getId())
-                .in(Orders::getStatus, OrderStatus.PAID.getCode(), OrderStatus.ISSUED.getCode())
-                .set(Orders::getStatus, OrderStatus.REFUNDING.getCode()));
-        if (o == 0) {
-            throw new BaseException("订单状态已变化");
-        }
+
         doRefund(order, refund);
         return RefundAuditVO.builder()
                 .refundNo(refund.getRefundNo())
