@@ -134,7 +134,8 @@ CREATE TABLE `show_session` (
     `update_user`    BIGINT   NULL,
     PRIMARY KEY (`id`),
     KEY `idx_show` (`show_id`),
-    KEY `idx_sale_start` (`sale_start_time`)
+    KEY `idx_sale_start` (`sale_start_time`),
+    KEY `idx_sale_end` (`sale_end_time`)
 ) ENGINE = InnoDB COMMENT ='场次表';
 
 -- ----------------------------------------------------------------------------

@@ -30,11 +30,17 @@ public class SessionStockLoader {
 
     /** 把某场次的库存从 DB 装载到 Redis（开售前/手动触发） */
     public void loadSessionStock(Long sessionId) {
+        if (loadIfNeeded(sessionId)) {
+            log.info("库存装载完成 sessionId={}", sessionId);
+        }
+    }
+
+    // 巡检按场次计数，已有双池或没有票档时不算新增。
+    boolean loadIfNeeded(Long sessionId) {
         String key1 = CacheKey.STOCK_REAL + sessionId;
         String key2=CacheKey.STOCK_MEMBER+sessionId;
         if (stringRedisTemplate.hasKey(key1)&&stringRedisTemplate.hasKey(key2)) {
-            log.info("库存已装载，跳过 sessionId={}", sessionId);
-            return;                       // ← 防重复装载（关键）
+            return false;
         }
         List<SessionCategoryStock> list = stockMapper.selectList(
                 new LambdaQueryWrapper<SessionCategoryStock>()
@@ -56,20 +62,26 @@ public class SessionStockLoader {
             }
             stringRedisTemplate.opsForHash().putAll(CacheKey.LIMIT + sessionId, limitMap);
         }
-        log.info("库存装载完成 sessionId={} 票档数={} 历史限购记录={}",
-                sessionId, list.size(), history.size());
+        return !list.isEmpty();
     }
 
     public void clearSessionStock(Long sessionId) {
         try {
-            stringRedisTemplate.delete(List.of(
-                    CacheKey.STOCK_MEMBER + sessionId,
-                    CacheKey.STOCK_REAL + sessionId,
-                    CacheKey.IDCARD + sessionId,
-                    CacheKey.LIMIT + sessionId));      // Hash 版：一次 DEL
-            log.info("场次库存清理 sessionId={}", sessionId);
+            if (clearIfPresent(sessionId)) {
+                log.info("场次库存清理 sessionId={}", sessionId);
+            }
         } catch (Exception e) {
             log.error("场次库存清理失败 sessionId={}", sessionId, e);
         }
+    }
+
+    // 一次 DEL 可能删除多个键，同一场次最多计一次。
+    boolean clearIfPresent(Long sessionId) {
+        Long deleted = stringRedisTemplate.delete(List.of(
+                CacheKey.STOCK_MEMBER + sessionId,
+                CacheKey.STOCK_REAL + sessionId,
+                CacheKey.IDCARD + sessionId,
+                CacheKey.LIMIT + sessionId));
+        return deleted != null && deleted > 0;
     }
 }

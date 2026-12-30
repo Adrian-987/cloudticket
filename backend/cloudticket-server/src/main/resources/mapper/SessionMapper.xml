@@ -28,7 +28,7 @@
     </select>
     <select id="selectIdsToClean" resultType="java.lang.Long">
         SELECT id FROM show_session
-        WHERE status IN (2, 6)                              -- 已结束 / 已下架
-        OR (status = 1 AND sale_end_time &lt;= now())
+        WHERE sale_end_time BETWEEN
+        DATE_SUB(NOW(), INTERVAL 10 MINUTE) AND NOW()
     </select>
 </mapper>
