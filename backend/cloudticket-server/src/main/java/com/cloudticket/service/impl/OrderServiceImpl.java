@@ -763,6 +763,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         }
         Long sessionId = order.getSessionId();
         List<CategoryCountVO> list=orderItemMapper.selectCount1(id);
+        //用于票档集合,让一个票档只调用一次redis回补双池
+        Set<Long> rolledBackCategories=new HashSet<>();
         for (CategoryCountVO categoryCountVO:list){
             // 按票来源池回补：1公开池 → cancelCount；2会员池 → cancelMemberCount
             int row=0;
@@ -777,12 +779,16 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                         categoryCountVO.getPool(), categoryCountVO.getCnt());
                 throw new BaseException("库存回补失败");
             }
-            List<String> cards = orderItemMapper.selectIdCards(order.getId(), categoryCountVO.getCategoryId());  // 新增 SQL
-            stockService.rollback(StockDeductDTO.builder()
-                    .orderNo(order.getOrderNo()).categoryId(categoryCountVO.getCategoryId())
-                    .sessionId(order.getSessionId()).qty(categoryCountVO.getCnt())
-                    .userId(order.getUserId()).idCards(cards)
-                    .build());
+            if (rolledBackCategories.add(categoryCountVO.getCategoryId())) {
+                // 原来的 selectIdCards 和 stockService.rollback()
+                List<String> cards = orderItemMapper.
+                        selectIdCards(order.getId(), categoryCountVO.getCategoryId());  // 新增 SQL
+                stockService.rollback(StockDeductDTO.builder()
+                        .orderNo(order.getOrderNo()).categoryId(categoryCountVO.getCategoryId())
+                        .sessionId(order.getSessionId())
+                        .userId(order.getUserId()).idCards(cards)
+                        .build());
+            }
         }
         userCouponMapper.release(order.getId(),order.getUserId());
         log.info("订单取消 orderNo={} userId={} 库存已回补", orderNo, order.getUserId());

@@ -22,7 +22,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @Slf4j
@@ -78,6 +80,7 @@ public class RefundSettlementService {
         if (list==null){
             throw new BaseException("订单明细不存在");
         }
+        Set<Long> categoryIds=new HashSet<>();
         for (CategoryCountVO categoryCountVO:list){
             // 按票来源池回补：1公开池 → cancelCount；2会员池 → cancelMemberCount
             int row=0;
@@ -92,13 +95,16 @@ public class RefundSettlementService {
                         categoryCountVO.getPool(), categoryCountVO.getCnt());
                 throw new BaseException("库存回补失败");
             }
-            List<String> cards = orderItemMapper.selectIdCards(order.getId(), categoryCountVO.getCategoryId());  // 新增 SQL
-            stockService.rollback(StockDeductDTO.builder()
-                    .orderNo(order.getOrderNo())
-                    .categoryId(categoryCountVO.getCategoryId())
-                    .sessionId(order.getSessionId()).qty(categoryCountVO.getCnt())
-                    .userId(order.getUserId()).idCards(cards)
-                    .build());
+            if (categoryIds.add(categoryCountVO.getCategoryId())){
+                List<String> cards = orderItemMapper.selectIdCards(order.getId(), categoryCountVO.getCategoryId());  // 新增 SQL
+                stockService.rollback(StockDeductDTO.builder()
+                        .orderNo(order.getOrderNo())
+                        .categoryId(categoryCountVO.getCategoryId())
+                        .sessionId(order.getSessionId())
+                        .userId(order.getUserId()).idCards(cards)
+                        .build());
+            }
+
         }
 
         // ⑦ 退券：释放本单核销的优惠券（status 1→0，清空 order_id/use_time）

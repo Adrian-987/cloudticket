@@ -126,7 +126,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, SessionCategorySt
 
         List<String> args = new ArrayList<>(5 + dto.getIdCards().size());
         args.add(String.valueOf(dto.getCategoryId()));
-        args.add(String.valueOf(dto.getQty()));
+        args.add(String.valueOf(flow.getQty()));
         args.add(String.valueOf(dto.getUserId()));
         args.add(String.valueOf(flow.getMemberQty() == null ? 0 : flow.getMemberQty()));
         args.add(String.valueOf(flow.getRealQty() == null ? 0 : flow.getRealQty()));
@@ -141,7 +141,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, SessionCategorySt
         Long result = stringRedisTemplate.execute(ROLLBACK_SCRIPT, keys, args.toArray());
         int code = (result == null ? -1 : result.intValue());
         log.info("库存回补 orderNo={} categoryId={} qty={} memberQty={} realQty={} code={}",
-                dto.getOrderNo(), dto.getCategoryId(), dto.getQty(),
+                dto.getOrderNo(), dto.getCategoryId(), flow.getQty(),
                 flow.getMemberQty(), flow.getRealQty(), code);
         return code;
     }
