@@ -3,6 +3,17 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <mapper namespace="com.cloudticket.mapper.OrderMapper">
+    <update id="finishBySessionId">
+        UPDATE orders o
+        SET o.status = 4
+        WHERE o.session_id = #{sessionId}
+        AND o.status = 2
+        AND NOT EXISTS (
+        SELECT 1 FROM refund r
+        WHERE r.order_id = o.id
+        AND r.status = 0
+        )
+    </update>
 
 
     <select id="selectUserOrderPage" resultType="com.cloudticket.pojo.vo.UserOrderVO">

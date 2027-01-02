@@ -17,7 +17,8 @@ public class CheckinResultBO {
     private Long ticketId;            // 审计 targetId
     private Integer status;           // 状态校验
     private Long merchantId;          // 归属校验
-    private LocalDateTime sessionTime;// 时间校验（当日）
+    private LocalDateTime sessionTime;
+    private LocalDateTime sessionEndTime;
 
     // ===== 返回用 =====
     private String ticketNo;

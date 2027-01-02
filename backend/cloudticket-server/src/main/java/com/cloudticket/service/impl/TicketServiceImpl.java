@@ -84,8 +84,20 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
             throw new BaseException("该票的演出不属于本主办方");
         }
         //4.校验核销时间
-        if (!LocalDate.now().equals(checkinResultBO.getSessionTime().toLocalDate())){
-            throw new BaseException("仅演出当日可核销");
+        LocalDateTime now = LocalDateTime.now();
+        //得到可销售时间
+        LocalDateTime start = checkinResultBO
+                .getSessionTime().minusHours(2);
+
+        LocalDateTime end = checkinResultBO
+                .getSessionEndTime();
+
+        if (now.isBefore(start)) {
+            throw new BaseException("尚未到达核销时间");
+        }
+
+        if (!now.isBefore(end)) {
+            throw new BaseException("演出已结束");
         }
         //5.校验票状态（先给具体原因，再统一兜底）
         Integer status = checkinResultBO.getStatus();
@@ -110,8 +122,8 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         if (count>0){
             throw new BaseException("当前订单处于退款中,不可核销");
         }
-        LocalDateTime now = LocalDateTime.now();
-        Boolean ok =lambdaUpdate().set(Ticket::getCheckTime,now)
+        LocalDateTime time = LocalDateTime.now();
+        Boolean ok =lambdaUpdate().set(Ticket::getCheckTime,time)
                 .set(Ticket::getStatus,TicketStatus.CHECKED.getCode())
                 .eq(Ticket::getStatus,TicketStatus.VALID.getCode())
                 .eq(Ticket::getTicketNo,ticketNo).update();

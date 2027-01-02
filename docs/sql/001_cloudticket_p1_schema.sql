@@ -125,6 +125,7 @@ CREATE TABLE `show_session` (
     `show_id`        BIGINT   NOT NULL                COMMENT '演出 id',
     `session_name`   VARCHAR(50) NULL                 COMMENT '场次名（周六晚场）',
     `session_time`   DATETIME NOT NULL                COMMENT '演出开始时间',
+    `session_end_time` DATETIME NOT NULL              COMMENT '演出结束时间',
     `sale_start_time` DATETIME NOT NULL               COMMENT '开售时间 [落位:开售流转定时任务]',
     `sale_end_time`  DATETIME NOT NULL                COMMENT '停售时间',
     `status`         TINYINT  NOT NULL DEFAULT 0      COMMENT '状态：0未开售 1销售中 2已结束（条件更新CAS流转）',
@@ -135,7 +136,8 @@ CREATE TABLE `show_session` (
     PRIMARY KEY (`id`),
     KEY `idx_show` (`show_id`),
     KEY `idx_sale_start` (`sale_start_time`),
-    KEY `idx_sale_end` (`sale_end_time`)
+    KEY `idx_sale_end` (`sale_end_time`),
+    KEY `idx_status_session_end` (`status`, `session_end_time`)
 ) ENGINE = InnoDB COMMENT ='场次表';
 
 -- ----------------------------------------------------------------------------

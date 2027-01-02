@@ -17,6 +17,7 @@ import com.cloudticket.pojo.dto.RefundCreateDTO;
 import com.cloudticket.pojo.dto.UserRefundPageQuery;
 import com.cloudticket.pojo.entity.*;
 import com.cloudticket.pojo.enums.OrderStatus;
+import com.cloudticket.pojo.enums.OrderType;
 import com.cloudticket.pojo.enums.RefundStatus;
 import com.cloudticket.pojo.enums.TicketStatus;
 import com.cloudticket.pojo.vo.MerchantRefundVO;
@@ -191,6 +192,14 @@ public class RefundServiceImpl extends ServiceImpl<RefundMapper, Refund>  implem
                         .set(Orders::getStatus, OrderStatus.REFUNDING.getCode()));
                 if (o == 0) {
                     throw new BaseException("订单状态已变化");
+                }
+            }else {
+                ShowSession session = sessionMapper.selectById(order.getSessionId());
+                if (LocalDateTime.now().isAfter(session.getSessionEndTime())){
+                    orderMapper.update(Wrappers.lambdaUpdate(Orders.class)
+                            .eq(Orders::getStatus, OrderStatus.ISSUED.getCode())
+                            .eq(Orders::getId,order.getId())
+                            .set(Orders::getStatus,OrderStatus.FINISHED.getCode()));
                 }
             }
         });

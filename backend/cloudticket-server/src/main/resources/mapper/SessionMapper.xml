@@ -15,8 +15,11 @@
 
     <!-- ② 演出时间已过 → 已结束（1 销售中 → 2 已结束） -->
     <update id="endSession">
-        UPDATE show_session SET status = 2
-        WHERE status = 1 AND session_time &lt; NOW()
+        UPDATE show_session
+        SET status = 2
+        WHERE id = #{sessionId}
+        AND status = 1
+        AND session_end_time &lt;= NOW()
     </update>
     <!-- 需要装载 Redis 库存的场次：仅可售演出（已审核通过/销售中）+ 场次未开售/销售中 + 在开售时间窗内 -->
     <select id="selectIdsNeedStock" resultType="java.lang.Long">
@@ -30,5 +33,11 @@
         SELECT id FROM show_session
         WHERE sale_end_time BETWEEN
         DATE_SUB(NOW(), INTERVAL 10 MINUTE) AND NOW()
+    </select>
+    <select id="selectIdsByEnd" resultType="java.lang.Long">
+        SELECT id
+        FROM show_session
+        WHERE status = 1
+        AND session_end_time &lt;= NOW()
     </select>
 </mapper>

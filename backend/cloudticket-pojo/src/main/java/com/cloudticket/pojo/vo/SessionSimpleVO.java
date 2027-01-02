@@ -23,6 +23,8 @@ public class SessionSimpleVO {
 
     private LocalDateTime sessionTime;
 
+    private LocalDateTime sessionEndTime;
+
     private LocalDateTime saleStartTime;
 
     private LocalDateTime saleEndTime;

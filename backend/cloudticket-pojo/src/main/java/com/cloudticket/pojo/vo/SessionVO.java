@@ -16,6 +16,7 @@ public class SessionVO {
     private Long id;
     private String sessionName;
     private LocalDateTime sessionTime;
+    private LocalDateTime sessionEndTime;
     private LocalDateTime saleStartTime;
     private LocalDateTime saleEndTime;
     private Integer status;          // 0未开售 1销售中 2已结束

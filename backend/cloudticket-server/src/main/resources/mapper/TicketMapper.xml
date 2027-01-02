@@ -3,6 +3,12 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <mapper namespace="com.cloudticket.mapper.TicketMapper">
+    <update id="voidBySessionId">
+        UPDATE ticket
+        SET status = 4
+        WHERE session_id = #{sessionId}
+        AND status = 1
+    </update>
 
     <!-- 票夹分页：票 + 场次 + 演出 + 票档（全一对一），用户维度 + 可选状态筛选 -->
     <select id="selectUserTicketPage" resultType="com.cloudticket.pojo.vo.UserTicketPageVO">
@@ -34,10 +40,12 @@
     </select>
     <select id="selectByNO" resultType="com.cloudticket.pojo.vo.CheckinResultBO">
         SELECT t.id AS ticketId,
+        ss.session_end_time AS sessionEndTime,
         t.status,
         t.ticket_no AS ticketNo,
         t.attendee_name AS attendeeName,
         ss.session_time AS sessionTime,
+        ss.session_end_time AS sessionEndTime,
         ss.session_name AS sessionName,
         si.merchant_id AS merchantId,
         si.title AS showTitle,

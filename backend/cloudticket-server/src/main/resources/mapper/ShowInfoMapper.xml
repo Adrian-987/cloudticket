@@ -145,6 +145,6 @@
         UPDATE show_info s SET s.status = 5
         WHERE s.status = 4
           AND NOT EXISTS (SELECT 1 FROM show_session ss
-                          WHERE ss.show_id = s.id AND ss.session_time &gt; NOW())
+                          WHERE ss.show_id = s.id AND ss.status != 2)
     </update>
 </mapper>

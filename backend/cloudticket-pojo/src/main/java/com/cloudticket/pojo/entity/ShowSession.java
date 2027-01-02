@@ -34,6 +34,8 @@ public class ShowSession implements Serializable {
 
     private LocalDateTime sessionTime;
 
+    private LocalDateTime sessionEndTime;
+
     private LocalDateTime saleStartTime;
 
     private LocalDateTime saleEndTime;

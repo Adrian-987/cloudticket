@@ -30,4 +30,6 @@ public interface TicketMapper extends BaseMapper<Ticket> {
     List<MerchantTicketPageVO> ticketMerchantPage(Page<MerchantTicketPageVO> page,
                                                   @Param("sessionId") Long sessionId,
                                                   @Param("merchantId") Long merchantId);
+
+    void voidBySessionId(Long sessionId);
 }

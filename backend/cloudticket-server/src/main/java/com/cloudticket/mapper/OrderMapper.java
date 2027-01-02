@@ -39,4 +39,6 @@ public interface OrderMapper extends BaseMapper<Orders> {
     IPage<AdminVipOrderVO> selectAdminVip(Page<AdminVipOrderVO> page, @Param("q") OrderVipPageQuery q);
 
     List<MerchantOrderExportVO> selectMerchantOrderExport(Long merchantId, MerchantOrderPageQuery q);
+
+    void finishBySessionId(Long sessionId);
 }

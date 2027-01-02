@@ -13,9 +13,11 @@ public interface SessionMapper extends BaseMapper<ShowSession> {
     int startSale();
 
     /** 开售流转②：演出时间已过 → 已结束（1→2） */
-    int endSession();
+    int endSession(Long id);
 
     List<Long> selectIdsNeedStock();
 
     List<Long> selectIdsToClean();
+
+    List<Long> selectIdsByEnd();
 }

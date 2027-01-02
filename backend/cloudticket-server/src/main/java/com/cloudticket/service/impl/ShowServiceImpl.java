@@ -862,6 +862,9 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
         }
         // ② 场次时间校验
         showCreateDTO.getSessions().forEach(s->{
+            if (!s.getSessionEndTime().isAfter(s.getSessionTime())) {
+                throw new BaseException("演出结束时间必须晚于开始时间");
+            }
             if (!s.getSaleStartTime().isBefore(s.getSessionTime())) {
                 throw new BaseException("开售时间必须早于演出开始时间");
             }
@@ -961,7 +964,7 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
         // 场次
         List<ShowSession> sessions = showCreateDTO.getSessions().stream().map(s -> {
             ShowSession ss = new ShowSession();
-            BeanUtils.copyProperties(s, ss);              // sessionName/sessionTime/saleStartTime/saleEndTime
+            BeanUtils.copyProperties(s, ss);              // sessionName/sessionTime/sessionEndTime/saleStartTime/saleEndTime
             ss.setShowId(showId);
             ss.setStatus(SessionStatus.NOT_ON_SALE.getCode());
             return ss;

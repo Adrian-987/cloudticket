@@ -24,6 +24,9 @@ public class ShowSaveSessionDTO {
     @NotNull(message = "演出开始时间不能为空")
     private LocalDateTime sessionTime;
 
+    @NotNull(message = "演出结束时间不能为空")
+    private LocalDateTime sessionEndTime;
+
     @NotNull(message = "开售时间不能为空")
     private LocalDateTime saleStartTime;
 
