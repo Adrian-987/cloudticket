@@ -109,6 +109,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
     @Autowired
     TransactionTemplate transactionTemplate;
 
+
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public UserCreateOrderVO orderCreate(OrderCreateDTO orderCreateDTO) {
@@ -503,7 +505,6 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void orderCancel(String orderNo) {
         // 先按 orderNo + 归属查订单，拿内部 id
         Orders order = getOne(new LambdaQueryWrapper<Orders>()
@@ -512,7 +513,16 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         if (order == null) {
             throw new BaseException("订单不存在");
         }
-        doCancel(order);
+        if (!order.getStatus().equals(OrderStatus.WAIT_PAY.getCode())){
+            throw new BaseException("当前订单状态不允许取消");
+        }
+        //用于关闭支付宝交易
+        if(!paymentService.tryCloseTrade(orderNo)){
+            throw new BaseException("订单暂时无法取消，请刷新订单状态后重试");
+        }
+        transactionTemplate.executeWithoutResult(status -> {
+            doCancel(order);
+        });
     }
 
 

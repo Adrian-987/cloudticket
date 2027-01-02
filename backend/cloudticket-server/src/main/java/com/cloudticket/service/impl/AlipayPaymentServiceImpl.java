@@ -168,7 +168,8 @@ public class AlipayPaymentServiceImpl implements PaymentService {
             AlipayTradeQueryResponse response=alipayClient.execute(request);
             if (!SUCCESS_CODE.equals(response.getCode())){
                 if (TRADE_NOT_EXIST.equals(response.getSubCode())) {
-                    // 仅用于已经超过支付截止时间和缓冲期的订单,此类订单如果没查到,可以直接取消
+                    // 支付宝交易尚未创建，允许取消本地订单
+                    // 主动取消时，已签发且未过期的支付表单仍可能有效
                     return true;
                 }
 
