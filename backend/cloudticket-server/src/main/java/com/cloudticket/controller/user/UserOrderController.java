@@ -29,18 +29,6 @@ public class UserOrderController {
         return Result.success(userOrderVO);
     }
 
-    @PostMapping("/pay/mock/{orderNo}")
-    public Result orderPay(@PathVariable String orderNo){
-        // 模拟支付回调：查订单金额后走统一处理
-        com.cloudticket.pojo.entity.Orders order = orderService.getOne(
-                com.baomidou.mybatisplus.core.toolkit.Wrappers.lambdaQuery(com.cloudticket.pojo.entity.Orders.class)
-                        .eq(com.cloudticket.pojo.entity.Orders::getOrderNo, orderNo));
-        if (order == null) throw new com.cloudticket.common.exception.BaseException("订单不存在");
-        orderService.processPaySuccess(orderNo, "MOCK_" + orderNo, order.getPayAmount(),
-                java.util.Map.of("out_trade_no", orderNo, "trade_no", "MOCK_" + orderNo,
-                        "total_amount", order.getPayAmount().toPlainString()));
-        return Result.success();
-    }
 
     @GetMapping("/orders/page")
     public Result<CursorPageResult<UserOrderVO>> orderPage(UserOrderPageQuery userOrderPageQuery){

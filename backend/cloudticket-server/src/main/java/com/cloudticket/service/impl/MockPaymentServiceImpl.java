@@ -20,7 +20,7 @@ import java.util.Map;
 
 @Service
 @Slf4j
-@ConditionalOnProperty(name = "ck.pay.provider", havingValue = "mock", matchIfMissing = true)
+@ConditionalOnProperty(name = "ck.pay.provider", havingValue = "mock")
 public class MockPaymentServiceImpl implements PaymentService {
 
 
