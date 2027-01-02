@@ -14,7 +14,7 @@
 -- ARGV[5] fromReal（公开池扣减数，来自流水）
 -- ARGV[6..] 证件号列表
 --
--- 返回：0 成功 / 1 流水不存在（幂等：已释放或未扣过）
+-- 返回：0 成功 / 1 流水不存在或已释放 / 2 已停售 / 3 待回补的库存已清理
 -- ============================================================
 
 -- 0. 流水不存在 或 已释放 → 不重复回补（幂等）
@@ -30,6 +30,24 @@ local qty        = tonumber(ARGV[2])
 local userId     = ARGV[3]
 local fromMember = tonumber(ARGV[4])
 local fromReal   = tonumber(ARGV[5])
+
+-- 停售后只结束流水，避免重新写入场次库存、限购和证件
+-- 旧流水没有停售时间，继续检查库存是否已清理
+local saleEndMillis = tonumber(redis.call('HGET', KEYS[5], 'saleEndMillis'))
+if saleEndMillis then
+    local now = redis.call('TIME')
+    local currentMillis = tonumber(now[1]) * 1000 + math.floor(tonumber(now[2]) / 1000)
+    if currentMillis >= saleEndMillis then
+        redis.call('HSET', KEYS[5], 'status', 'RELEASED')
+        return 2
+    end
+end
+
+-- 先检查所有要回补的票档字段，防止重建已清理的库存或只回补一个池
+if (fromMember > 0 and redis.call('HEXISTS', KEYS[2], categoryId) == 0)
+        or (fromReal > 0 and redis.call('HEXISTS', KEYS[1], categoryId) == 0) then
+    return 3
+end
 
 -- 1. 库存加回对应池
 if fromMember > 0 then

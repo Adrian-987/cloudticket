@@ -16,6 +16,7 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,12 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, SessionCategorySt
                 CacheKey.IDCARD + dto.getSessionId(),
                 CacheKey.ORDER_STOCK + dto.getOrderNo() + ":" + dto.getCategoryId());   // 每票档一条流水
 
+        // 将停售时间转换为毫秒时间戳
+        long saleEndMillis = dto.getSaleEndTime()
+                .atZone(ZoneId.of("Asia/Shanghai"))
+                .toInstant()
+                .toEpochMilli();
+
         List<String> args = new ArrayList<>(7 + dto.getIdCards().size());
         args.add(String.valueOf(dto.getCategoryId()));
         args.add(String.valueOf(dto.getQty()));
@@ -68,6 +75,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, SessionCategorySt
         args.add(String.valueOf(dto.getLimitPerUser()));
         args.add(String.valueOf(dto.getSessionId()));
         args.add(String.valueOf(System.currentTimeMillis()));
+        args.add(String.valueOf(saleEndMillis));
         args.addAll(dto.getIdCards());
 
         //执行脚本
@@ -124,7 +132,7 @@ public class StockServiceImpl extends ServiceImpl<StockMapper, SessionCategorySt
                 CacheKey.IDCARD + dto.getSessionId(),
                 CacheKey.ORDER_STOCK + dto.getOrderNo() + ":" + dto.getCategoryId());
 
-        List<String> args = new ArrayList<>(5 + dto.getIdCards().size());
+        List<String> args = new ArrayList<>();
         args.add(String.valueOf(dto.getCategoryId()));
         args.add(String.valueOf(flow.getQty()));
         args.add(String.valueOf(dto.getUserId()));

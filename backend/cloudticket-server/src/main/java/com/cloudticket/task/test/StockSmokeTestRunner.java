@@ -9,6 +9,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -35,6 +36,7 @@ public class StockSmokeTestRunner implements CommandLineRunner {
                 .limitPerUser(10)
                 .idCards(List.of("SMOKE_ID_1", "SMOKE_ID_2"))
                 .orderNo(orderNo)
+                .saleEndTime(LocalDateTime.now().plusHours(1))
                 .build();
         try {
             int c = stockService.deduct(dto);

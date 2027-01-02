@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -42,4 +43,7 @@ public class StockDeductDTO {
 
     /** 订单号（流水 key + MQ 幂等键） */
     private String orderNo;
+
+    /** 场次停售时间 */
+    private LocalDateTime saleEndTime;
 }

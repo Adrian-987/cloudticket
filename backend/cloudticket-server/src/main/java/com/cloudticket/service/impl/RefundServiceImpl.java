@@ -109,8 +109,9 @@ public class RefundServiceImpl extends ServiceImpl<RefundMapper, Refund>  implem
         if (session == null) {
             throw new BaseException("场次不存在");
         }
-        if (session.getSessionTime().isBefore(LocalDateTime.now().plusHours(48))) {
-            throw new BaseException("已过退票截止时间（开演前 48 小时）");
+        // 仅允许在停售前申请退款
+        if (LocalDateTime.now().isAfter(session.getSaleEndTime())) {
+            throw new BaseException("场次已停售，无法申请退款");
         }
         //5.幂等,防止重复退款
         Long exist =refundMapper.selectCount(new LambdaQueryWrapper<Refund>()

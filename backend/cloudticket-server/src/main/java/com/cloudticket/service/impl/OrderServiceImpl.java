@@ -53,6 +53,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
     private static final int STOCK_OVER_LIMIT=2;
     private static final int STOCK_IDCARD_DUPLICATE=3;
     private static final int STOCK_LOADED=5;
+    private static final int STOCK_SALE_ENDED = 6;
 
     @Autowired
     OrderMapper orderMapper;
@@ -280,6 +281,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                         .limitPerUser(categoryMap.get(entry.getKey()).getLimitPerUser())
                         .idCards(entry.getValue())
                         .orderNo(orderNo)
+                        .saleEndTime(session.getSaleEndTime())
                         .build();
                 int success = stockService.deduct(dto);
                 if (success!=0){
@@ -289,6 +291,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
                         case STOCK_OVER_LIMIT: throw new BaseException("超出限购");
                         case STOCK_IDCARD_DUPLICATE: throw new BaseException("该证件已购买过本场次");
                         case STOCK_LOADED: throw new BaseException("该场次未开售");
+                        case STOCK_SALE_ENDED: throw new BaseException("该场次已停售");
                         default: throw new BaseException("下单失败，请重试");
                     }
                 }

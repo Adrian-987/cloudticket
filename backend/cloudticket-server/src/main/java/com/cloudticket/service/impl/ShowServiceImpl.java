@@ -874,6 +874,10 @@ public class ShowServiceImpl extends ServiceImpl<ShowInfoMapper, ShowInfo> imple
             if (s.getSaleStartTime().isBefore(LocalDateTime.now())) {
                 throw new BaseException("开售时间不能早于当前时间");
             }
+            if (s.getSaleEndTime().isAfter(
+                    s.getSessionTime().minusHours(2))) {
+                throw new BaseException("停售时间不得晚于演出开始前2小时");
+            }
         });
         //票档名不重复
         Set<String> categoryNames = new HashSet<>();
