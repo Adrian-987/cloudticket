@@ -418,7 +418,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
             if (plan == null) {
                 throw new BaseException("会员档位不存在");
             }
-            User user = userMapper.selectById(order.getUserId());
+
+            //加入mysql的行锁
+            User user = userMapper.selectOne(
+                    Wrappers.lambdaQuery(User.class)
+                            .eq(User::getId, order.getUserId())
+                            .last("FOR UPDATE")
+            );
             if (user == null) {
                 throw new BaseException("用户不存在");   // 防 NPE（NPE 会回滚整单）
             }
