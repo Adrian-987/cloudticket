@@ -251,6 +251,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Orders> implement
         }
 
         BigDecimal payAmount = amount.subtract(discount);
+        // 已领取的券保留原金额快照，预扣库存前再校验一次实付金额。
+        if (payAmount.signum() <= 0) {
+            throw new BaseException("订单实付金额必须大于0，请更换优惠券");
+        }
         String orderNo=generateOrderNo();
         // 支付截止时间：同步段算一次，消息和返回共用（重试不漂移）
         LocalDateTime expireTime = LocalDateTime.now().plusMinutes(PAY_EXPIRE_MINUTES);
